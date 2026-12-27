@@ -47,7 +47,7 @@ const CH = [
       ['A ti?', 'En jij?'],
       ['A Vi?', 'En u?'],
       ['Drago mi je.', 'Aangenaam kennis te maken.', 'Letterlijk: het is me een genoegen.'] ] } ],
-  g: { t: 'Jij of u?', u: 'Net als in het Nederlands kies je tussen ‘jij’ (ti) en ‘u’ (Vi). Het werkwoord verandert mee: ‘si’ hoort bij ti, ‘ste’ bij Vi. Twijfel je? Begin met Vi.', vb: [['Kako si?', 'Hoe gaat het met je?'], ['Kako ste?', 'Hoe gaat het met u?']] },
+  g: { w: [['gospodine', 'meneer (als je iemand aanspreekt)']], t: 'Jij of u?', u: 'Net als in het Nederlands kies je tussen ‘jij’ (ti) en ‘u’ (Vi). Het werkwoord verandert mee: ‘si’ hoort bij ti, ‘ste’ bij Vi. Twijfel je? Begin met Vi.', vb: [['Kako si?', 'Hoe gaat het met je?'], ['Kako ste?', 'Hoe gaat het met u?']] },
   c: [
     ['Dobar dan, gospodine! Kako _?', 'ste', ['si', 'sam'], 'Goedendag, meneer! Hoe gaat het met u?'],
     ['Bok, Ana! Kako _?', 'si', ['ste', 'sam'], 'Hoi Ana! Hoe gaat het met je?'],
@@ -102,7 +102,7 @@ const CH = [
       ['mi smo', 'wij zijn'],
       ['vi ste', 'jullie zijn', 'Met een hoofdletter (Vi ste) betekent het ‘u bent’.'],
       ['oni su', 'zij zijn', 'Voor een groep met alleen vrouwen: ‘one su’.', ['one su']] ] } ],
-  g: { t: 'Het eind van het woord zegt wie', u: 'In het Kroatisch hoor je aan het eind van het werkwoord wie iets doet: -m is ‘ik’, -š is ‘jij’, en zonder extra letter is het ‘hij’ of ‘zij’. Daarom laat je ‘ik’ en ‘jij’ vaak weg.', vb: [['Živim u Splitu.', 'Ik woon in Split.'], ['Živiš u Splitu.', 'Jij woont in Split.'], ['Ana živi u Splitu.', 'Ana woont in Split.']] },
+  g: { w: [['živi', 'hij of zij woont'], ['govori', 'hij of zij spreekt']], t: 'Het eind van het woord zegt wie', u: 'In het Kroatisch hoor je aan het eind van het werkwoord wie iets doet: -m is ‘ik’, -š is ‘jij’, en zonder extra letter is het ‘hij’ of ‘zij’. Daarom laat je ‘ik’ en ‘jij’ vaak weg.', vb: [['Živim u Splitu.', 'Ik woon in Split.'], ['Živiš u Splitu.', 'Jij woont in Split.'], ['Ana živi u Splitu.', 'Ana woont in Split.']] },
   c: [
     ['Ja _ u Splitu.', 'živim', ['živiš', 'živi'], 'Ik woon in Split.'],
     ['Gdje ti _?', 'živiš', ['živim', 'živi'], 'Waar woon jij?'],
@@ -150,7 +150,7 @@ const CH = [
       ['Gdje je kupaonica?', 'Waar is de badkamer?'],
       ['Mogu li pomoći?', 'Kan ik helpen?'],
       ['Ovo je moja soba.', 'Dit is mijn kamer.'] ] } ],
-  g: { t: 'Mannelijk, vrouwelijk, onzijdig', u: 'Woorden op -a zijn meestal vrouwelijk, woorden op een medeklinker meestal mannelijk, en woorden op -o of -e onzijdig. ‘Mijn’ past zich aan: moj, moja of moje.', vb: [['moj ključ', 'mijn sleutel'], ['moja soba', 'mijn kamer'], ['moje ime', 'mijn naam']] },
+  g: { w: [['moj', 'mijn'], ['tvoj', 'jouw'], ['ime', 'naam']], t: 'Mannelijk, vrouwelijk, onzijdig', u: 'Woorden op -a zijn meestal vrouwelijk, woorden op een medeklinker meestal mannelijk, en woorden op -o of -e onzijdig. ‘Mijn’ past zich aan: moj, moja of moje.', vb: [['moj ključ', 'mijn sleutel'], ['moja soba', 'mijn kamer'], ['moje ime', 'mijn naam']] },
   c: [
     ['Ovo je _ soba.', 'moja', ['moj', 'moje'], 'Dit is mijn kamer.'],
     ['Ovo je _ brat.', 'moj', ['moja', 'moje'], 'Dit is mijn broer.'],
@@ -192,7 +192,7 @@ const CH = [
       ['Jednu kavu, molim.', 'Eén koffie, alstublieft.', 'Kava wordt kavu, omdat je om de koffie vraagt.', ['Molim jednu kavu', 'Kavu, molim']],
       ['Volim ribu.', 'Ik hou van vis.', '', ['Ja volim ribu']],
       ['Ne jedem meso.', 'Ik eet geen vlees.', 'Vervang ‘meso’ door iets anders dat je niet eet.', ['Ja ne jedem meso']] ] } ],
-  g: { t: 'Van kava naar kavu', u: 'Als je iets wilt, hebt, eet of drinkt, verandert een woord op -a in -u: kava wordt kavu. Mannelijke dingen en onzijdige woorden blijven hetzelfde: Volim kruh.', vb: [['Ovo je kava.', 'Dit is koffie.'], ['Želim kavu.', 'Ik wil koffie.'], ['Volim kruh.', 'Ik hou van brood.']] },
+  g: { w: [['želim', 'ik wil'], ['pijem', 'ik drink']], t: 'Van kava naar kavu', u: 'Als je iets wilt, hebt, eet of drinkt, verandert een woord op -a in -u: kava wordt kavu. Mannelijke dingen en onzijdige woorden blijven hetzelfde: Volim kruh.', vb: [['Ovo je kava.', 'Dit is koffie.'], ['Želim kavu.', 'Ik wil koffie.'], ['Volim kruh.', 'Ik hou van brood.']] },
   c: [
     ['Želim _, molim.', 'kavu', ['kava', 'kavi'], 'Ik wil koffie, alstublieft.'],
     ['Volim _.', 'ribu', ['riba', 'ribi'], 'Ik hou van vis.'],
@@ -236,7 +236,7 @@ const CH = [
       ['Mogu li platiti karticom?', 'Kan ik met de kaart betalen?'],
       ['Trebam vrećicu.', 'Ik heb een tasje nodig.'],
       ['To je sve.', 'Dat is alles.'] ] } ],
-  g: { t: 'Ergens heen of ergens zijn', u: 'Ga je ergens heen? Dan verandert plaža in plažu en blijft grad gewoon grad. Ben je er al? Dan wordt het plaži en gradu. Zo hoor je het verschil tussen ‘naar’ en ‘in’ of ‘op’.', vb: [['Idem na plažu.', 'Ik ga naar het strand.'], ['Ja sam na plaži.', 'Ik ben op het strand.'], ['Idem u grad.', 'Ik ga naar de stad.'], ['Ja sam u gradu.', 'Ik ben in de stad.']] },
+  g: { w: [['idem', 'ik ga']], t: 'Ergens heen of ergens zijn', u: 'Ga je ergens heen? Dan verandert plaža in plažu en blijft grad gewoon grad. Ben je er al? Dan wordt het plaži en gradu. Zo hoor je het verschil tussen ‘naar’ en ‘in’ of ‘op’.', vb: [['Idem na plažu.', 'Ik ga naar het strand.'], ['Ja sam na plaži.', 'Ik ben op het strand.'], ['Idem u grad.', 'Ik ga naar de stad.'], ['Ja sam u gradu.', 'Ik ben in de stad.']] },
   c: [
     ['Idem na _.', 'plažu', ['plaža', 'plaži'], 'Ik ga naar het strand.'],
     ['Ana je na _.', 'plaži', ['plaža', 'plažu'], 'Ana is op het strand.'],
@@ -279,7 +279,7 @@ const CH = [
       ['Radim do pet.', 'Ik werk tot vijf uur.', '', ['Radim do pet sati', 'Ja radim do pet']],
       ['Ustajem u sedam.', 'Ik sta om zeven uur op.', '', ['Ja ustajem u sedam', 'Ustajem u sedam sati']],
       ['Kasnim!', 'Ik ben te laat!'] ] } ],
-  g: { t: 'Op maandag, op zaterdag', u: '‘Op’ een dag is ‘u’. Dagen op -a krijgen dan -u: srijeda wordt u srijedu, subota wordt u subotu. De andere dagen veranderen niet: u petak.', vb: [['u petak', 'op vrijdag'], ['u srijedu', 'op woensdag'], ['u nedjelju', 'op zondag']] },
+  g: { w: [['dolazim', 'ik kom'], ['idemo', 'we gaan']], t: 'Op maandag, op zaterdag', u: '‘Op’ een dag is ‘u’. Dagen op -a krijgen dan -u: srijeda wordt u srijedu, subota wordt u subotu. De andere dagen veranderen niet: u petak.', vb: [['u petak', 'op vrijdag'], ['u srijedu', 'op woensdag'], ['u nedjelju', 'op zondag']] },
   c: [
     ['Vidimo se u _!', 'srijedu', ['srijeda', 'srijedi'], 'Tot woensdag!'],
     ['Dolazim u _.', 'subotu', ['subota', 'suboti'], 'Ik kom op zaterdag.'],
@@ -326,7 +326,7 @@ const CH = [
       ['Slažem se.', 'Ik ben het ermee eens.', '', ['Ja se slažem']],
       ['Nema problema.', 'Geen probleem.', '', ['Nije problem']],
       ['{Umoran|Umorna} sam.', 'Ik ben moe.', 'Een man zegt ‘umoran’, een vrouw ‘umorna’.', ['Ja sam {umoran|umorna}']] ] } ],
-  g: { t: 'Graag, willen en kunnen', u: 'Na volim (ik doe graag), želim (ik wil) en mogu (ik kan) komt het hele werkwoord. Dat eindigt meestal op -ti: plivati, učiti, kuhati.', vb: [['Plivam.', 'Ik zwem.'], ['Volim plivati.', 'Ik zwem graag.'], ['Želim učiti.', 'Ik wil leren.']] },
+  g: { w: [['želim', 'ik wil'], ['kuhati', 'koken']], t: 'Graag, willen en kunnen', u: 'Na volim (ik doe graag), želim (ik wil) en mogu (ik kan) komt het hele werkwoord. Dat eindigt meestal op -ti: plivati, učiti, kuhati.', vb: [['Plivam.', 'Ik zwem.'], ['Volim plivati.', 'Ik zwem graag.'], ['Želim učiti.', 'Ik wil leren.']] },
   c: [
     ['Volim _.', 'plivati', ['plivam', 'pliva'], 'Ik zwem graag.'],
     ['Ne volim _.', 'kuhati', ['kuham', 'kuha'], 'Ik kook niet graag.'],
@@ -410,7 +410,7 @@ const CH = [
       ['{Bolestan|Bolesna} sam.', 'Ik ben ziek.', '', ['Ja sam {bolestan|bolesna}']],
       ['{Alergičan|Alergična} sam na kikiriki.', 'Ik ben allergisch voor pinda’s.', 'Heb je een andere allergie? Zoek dat woord vooraf op en schrijf het op.', ['Ja sam {alergičan|alergična} na kikiriki']] ] },
     { t: 'Kwijt!', i: [ ['telefon', 'telefoon', '', ['mobitel']], ['putovnica', 'paspoort'], ['novčanik', 'portemonnee'], ['torba', 'tas'], ['karta', 'kaartje'], ['punjač', 'oplader'] ] } ],
-  g: { t: 'Mensen krijgen een -a', u: 'Zeg je dat je iemand ziet, zoekt of nodig hebt, dan krijgt een mannelijke persoon -a: liječnik wordt liječnika, brat wordt brata. Mannelijke dingen veranderen niet: Imam ključ.', vb: [['Trebam liječnika.', 'Ik heb een arts nodig.'], ['Imam brata.', 'Ik heb een broer.'], ['Imam ključ.', 'Ik heb een sleutel.']] },
+  g: { w: [['vidim', 'ik zie']], t: 'Mensen krijgen een -a', u: 'Zeg je dat je iemand ziet, zoekt of nodig hebt, dan krijgt een mannelijke persoon -a: liječnik wordt liječnika, brat wordt brata. Mannelijke dingen veranderen niet: Imam ključ.', vb: [['Trebam liječnika.', 'Ik heb een arts nodig.'], ['Imam brata.', 'Ik heb een broer.'], ['Imam ključ.', 'Ik heb een sleutel.']] },
   c: [
     ['Trebam _.', 'liječnika', ['liječnik', 'liječniku'], 'Ik heb een arts nodig.'],
     ['Imam _.', 'brata', ['brat', 'bratu'], 'Ik heb een broer.'],
@@ -499,7 +499,7 @@ const CH = [
       ['Imam sestru.', 'Ik heb een zus.', 'Geen zus? ‘Nemam sestru’.', ['Ja imam sestru']],
       ['Imaš li braću ili sestre?', 'Heb je broers of zussen?'],
       ['Volim te.', 'Ik hou van je.', '', ['Ja te volim']] ] } ],
-  g: { t: 'Vragen of iemand iets doet', u: 'Een opdracht aan iemand die je met ‘je’ aanspreekt eindigt vaak op -i of -j: dođi, čekaj. Tegen ‘u’ of tegen een groep komt er -te achter: dođite, čekajte.', vb: [['Čekaj malo!', 'Wacht even! (tegen jij)'], ['Čekajte malo!', 'Wacht even! (tegen u)']] },
+  g: { w: [['gospođo', 'mevrouw (als je iemand aanspreekt)'], ['gospodine', 'meneer (als je iemand aanspreekt)']], t: 'Vragen of iemand iets doet', u: 'Een opdracht aan iemand die je met ‘je’ aanspreekt eindigt vaak op -i of -j: dođi, čekaj. Tegen ‘u’ of tegen een groep komt er -te achter: dođite, čekajte.', vb: [['Čekaj malo!', 'Wacht even! (tegen jij)'], ['Čekajte malo!', 'Wacht even! (tegen u)']] },
   c: [
     ['Gospođo, _ malo!', 'čekajte', ['čekaj', 'čekam'], 'Mevrouw, wacht u even!'],
     ['Marko, _ malo!', 'čekaj', ['čekajte', 'čekam'], 'Marko, wacht even!'],
@@ -528,7 +528,7 @@ const CH = [
     { t: 'Vervoer', i: [ ['autobus', 'bus'], ['trajekt', 'veerboot'], ['kolodvor', 'station'], ['zračna luka', 'vliegveld', '', ['aerodrom']], ['Jednu kartu, molim.', 'Eén kaartje, alstublieft.', '', ['Molim jednu kartu']], ['Kada ide trajekt?', 'Wanneer gaat de veerboot?', '', ['Kad ide trajekt']] ] },
     { t: 'In het hotel', i: [ ['Imam rezervaciju.', 'Ik heb een reservering.', '', ['Ja imam rezervaciju']], ['Imate li slobodnu sobu?', 'Hebt u een kamer vrij?'], ['Za dvije noći.', 'Voor twee nachten.'], ['Je li doručak uključen?', 'Is het ontbijt inbegrepen?'], ['Mogu li dobiti ključ?', 'Mag ik de sleutel?'] ] },
     { t: 'Uit eten', i: [ ['Stol za dvoje, molim.', 'Een tafel voor twee, alstublieft.', '', ['Molim stol za dvoje']], ['Mogu li dobiti jelovnik?', 'Mag ik de menukaart?'], ['Što preporučujete?', 'Wat raadt u aan?'], ['Račun, molim.', 'De rekening, alstublieft.', '', ['Molim račun']], ['Sve je bilo odlično.', 'Alles was uitstekend.'] ] } ],
-  g: { t: 'Beleefd iets vragen', u: '‘Mogu li dobiti…?’ betekent ‘Mag ik…?’. Wat je vraagt verandert op dezelfde manier als bij ‘ik wil’: karta wordt kartu, soba wordt sobu, ključ blijft ključ.', vb: [['Mogu li dobiti kartu?', 'Mag ik een kaartje?'], ['Mogu li dobiti ključ?', 'Mag ik de sleutel?']] },
+  g: { w: [['trebam', 'ik heb nodig']], t: 'Beleefd iets vragen', u: '‘Mogu li dobiti…?’ betekent ‘Mag ik…?’. Wat je vraagt verandert op dezelfde manier als bij ‘ik wil’: karta wordt kartu, soba wordt sobu, ključ blijft ključ.', vb: [['Mogu li dobiti kartu?', 'Mag ik een kaartje?'], ['Mogu li dobiti ključ?', 'Mag ik de sleutel?']] },
   c: [
     ['Mogu li dobiti _?', 'kartu', ['karta', 'karti'], 'Mag ik een kaartje?'],
     ['Imam _.', 'rezervaciju', ['rezervacija', 'rezervaciji'], 'Ik heb een reservering.'],
@@ -557,7 +557,7 @@ const CH = [
     { t: 'Op kantoor', i: [ ['posao', 'werk, baan'], ['ured', 'kantoor'], ['sastanak', 'vergadering'], ['kolega', 'collega', 'Een vrouwelijke collega is ‘kolegica’.', ['kolegica']], ['šef', 'baas'], ['računalo', 'computer', '', ['kompjuter', 'kompjutor']] ] },
     { t: 'Over je werk', i: [ ['Gdje radiš?', 'Waar werk je?'], ['Radim u Splitu.', 'Ik werk in Split.', '', ['Ja radim u Splitu']], ['Danas radim od kuće.', 'Vandaag werk ik thuis.', '', ['Radim od kuće danas']], ['Imam sastanak u deset.', 'Ik heb om tien uur een vergadering.', '', ['U deset imam sastanak']], ['Kada počinjemo?', 'Wanneer beginnen we?', '', ['Kad počinjemo']], ['Pošalji mi mail.', 'Stuur me een mail.'] ] },
     { t: 'Samenwerken', i: [ ['Mogu li nešto pitati?', 'Mag ik iets vragen?'], ['Možemo li razgovarati?', 'Kunnen we praten?'], ['Trebam više vremena.', 'Ik heb meer tijd nodig.', '', ['Treba mi više vremena']], ['Gotovo je.', 'Het is klaar.'], ['Dobra ideja!', 'Goed idee!'], ['Ugodan vikend!', 'Fijn weekend!'] ] } ],
-  g: { t: 'Wij, jullie en zij', u: 'Voor meer mensen krijgt het werkwoord een ander eind: -mo is ‘wij’, -te is ‘jullie’ of ‘u’. ‘Zij’ is bij raditi: rade.', vb: [['Radimo zajedno.', 'Wij werken samen.'], ['Gdje radite?', 'Waar werkt u?'], ['Oni rade u Splitu.', 'Zij werken in Split.']] },
+  g: { w: [['zajedno', 'samen']], t: 'Wij, jullie en zij', u: 'Voor meer mensen krijgt het werkwoord een ander eind: -mo is ‘wij’, -te is ‘jullie’ of ‘u’. ‘Zij’ is bij raditi: rade.', vb: [['Radimo zajedno.', 'Wij werken samen.'], ['Gdje radite?', 'Waar werkt u?'], ['Oni rade u Splitu.', 'Zij werken in Split.']] },
   c: [
     ['Mi _ u uredu.', 'radimo', ['radim', 'rade'], 'Wij werken op kantoor.'],
     ['Oni _ u Splitu.', 'rade', ['radi', 'radimo'], 'Zij werken in Split.'],
@@ -585,7 +585,7 @@ const CH = [
     { t: 'Op de faculteit', i: [ ['knjiga', 'boek'], ['bilježnica', 'schrift'], ['ispit', 'tentamen'], ['predavanje', 'college'], ['knjižnica', 'bibliotheek'], ['fakultet', 'faculteit', '', ['faks']] ] },
     { t: 'Over je studie', i: [ ['Što studiraš?', 'Wat studeer je?'], ['Studiram u Splitu.', 'Ik studeer in Split.', '', ['Ja studiram u Splitu']], ['Gdje je predavanje?', 'Waar is het college?'], ['Kada je ispit?', 'Wanneer is het tentamen?', '', ['Kad je ispit']], ['Imam ispit sutra.', 'Ik heb morgen een tentamen.', '', ['Sutra imam ispit']], ['{Položio|Položila} sam ispit!', 'Ik heb het tentamen gehaald!', '', ['Ja sam {položio|položila} ispit']] ] },
     { t: 'In de les', i: [ ['Imam pitanje.', 'Ik heb een vraag.', '', ['Ja imam pitanje']], ['Ne razumijem zadatak.', 'Ik begrijp de opdracht niet.', '', ['Ja ne razumijem zadatak']], ['Možete li objasniti?', 'Kunt u het uitleggen?', '', ['Možete li to objasniti']], ['Kako se piše…?', 'Hoe schrijf je…?'], ['Možemo li učiti zajedno?', 'Kunnen we samen leren?', '', ['Možemo li zajedno učiti']], ['Sretno!', 'Succes!'] ] } ],
-  g: { t: 'Vraagwoorden', u: 'Met zes woorden kun je bijna alles vragen: tko (wie), što (wat), gdje (waar), kada (wanneer), zašto (waarom) en kako (hoe).', vb: [['Tko je to?', 'Wie is dat?'], ['Zašto učiš?', 'Waarom leer je?'], ['Kada dolaziš?', 'Wanneer kom je?']] },
+  g: { w: [['tko', 'wie'], ['zašto', 'waarom'], ['dolaziš', 'jij komt']], t: 'Vraagwoorden', u: 'Met zes woorden kun je bijna alles vragen: tko (wie), što (wat), gdje (waar), kada (wanneer), zašto (waarom) en kako (hoe).', vb: [['Tko je to?', 'Wie is dat?'], ['Zašto učiš?', 'Waarom leer je?'], ['Kada dolaziš?', 'Wanneer kom je?']] },
   c: [
     ['_ je ispit?', 'Kada', ['Tko', 'Zašto'], 'Wanneer is het tentamen?'],
     ['_ je knjižnica?', 'Gdje', ['Tko', 'Zašto'], 'Waar is de bibliotheek?'],
@@ -613,7 +613,7 @@ const CH = [
     { t: 'Het appartement', i: [ ['stan', 'appartement'], ['stanarina', 'huur', '', ['najam', 'najamnina']], ['susjed', 'buurman', 'Een buurvrouw is ‘susjeda’.'], ['grijanje', 'verwarming'], ['struja', 'stroom'], ['smeće', 'afval'] ] },
     { t: 'Huren', i: [ ['Tražim stan.', 'Ik zoek een appartement.', '', ['Ja tražim stan']], ['Kolika je stanarina?', 'Hoe hoog is de huur?'], ['Kada mogu useliti?', 'Wanneer kan ik erin?', '', ['Kad mogu useliti']], ['Ja sam {novi susjed|nova susjeda}.', 'Ik ben de nieuwe {buurman|buurvrouw}.'], ['Grijanje ne radi.', 'De verwarming doet het niet.'], ['Nema struje.', 'Er is geen stroom.', '', ['Nemamo struje']] ] },
     { t: 'Dingen regelen', i: [ ['Gdje mogu platiti račun?', 'Waar kan ik de rekening betalen?'], ['Trebam potvrdu.', 'Ik heb een bewijs nodig.', '', ['Treba mi potvrda']], ['Gdje trebam potpisati?', 'Waar moet ik tekenen?', '', ['Gdje moram potpisati']], ['Otvoreno je.', 'Het is open.'], ['Zatvoreno je.', 'Het is gesloten.'] ] } ],
-  g: { t: 'Er is geen…', u: 'Na ‘nema’ (er is geen) verandert het woord: op -a wordt het -e (struja, nema struje), en mannelijke woorden krijgen -a (kruh, nema kruha).', vb: [['Nema struje.', 'Er is geen stroom.'], ['Nema kruha.', 'Er is geen brood.']] },
+  g: { w: [['internet', 'internet']], t: 'Er is geen…', u: 'Na ‘nema’ (er is geen) verandert het woord: op -a wordt het -e (struja, nema struje), en mannelijke woorden krijgen -a (kruh, nema kruha).', vb: [['Nema struje.', 'Er is geen stroom.'], ['Nema kruha.', 'Er is geen brood.']] },
   c: [
     ['Nema _.', 'struje', ['struja', 'struju'], 'Er is geen stroom.'],
     ['Nema _.', 'vode', ['voda', 'vodu'], 'Er is geen water.'],
@@ -634,7 +634,7 @@ const CH = [
     ['z', 'Petsto eura.', 'Vijfhonderd euro.'],
     ['j', 'Kada mogu useliti?', ['Trebam vrećicu.', 'Grijanje ne radi.']],
     ['z', 'Sutra, ako želite.', 'Morgen, als u wilt.'],
-    ['j', 'Gdje trebam potpisati?', ['Koliko je sati?', 'Volim plivati.']] ] } },
+    ['j', 'Gdje trebam potpisati?', ['Dobar tek!', 'Nema struje.']] ] } },
 
 { id: 'cultuur', doel: 1, lv: 4, t: 'Feest en voetbal', d: 'Vieren, zingen en juichen', bg: 'plein', who: 'marko',
   in: 'Marko is jarig, er is een concert en Hajduk speelt. Allemaal op dezelfde avond.',
@@ -642,7 +642,7 @@ const CH = [
     { t: 'Vieren', i: [ ['Sretan rođendan!', 'Fijne verjaardag!'], ['Čestitam!', 'Gefeliciteerd!', 'Bij een diploma, nieuwe baan of verloving.', ['Čestitke']], ['Sretan Božić!', 'Vrolijk kerstfeest!'], ['Sretna Nova godina!', 'Gelukkig nieuwjaar!'], ['Na zdravlje!', 'Gezondheid!', 'Na een nies, en soms ook bij het proosten.'] ] },
     { t: 'Om je heen', i: [ ['grad', 'stad'], ['otok', 'eiland'], ['more', 'zee'], ['sunce', 'zon'], ['crkva', 'kerk'], ['planina', 'berg'] ] },
     { t: 'Muziek en voetbal', i: [ ['Volim hrvatsku glazbu.', 'Ik hou van Kroatische muziek.', '', ['Ja volim hrvatsku glazbu']], ['Idemo na koncert!', 'We gaan naar een concert!'], ['Tko igra?', 'Wie speelt er?'], ['Naprijed, Hrvatska!', 'Vooruit, Kroatië!'], ['Kakva utakmica!', 'Wat een wedstrijd!'], ['Pobijedili smo!', 'We hebben gewonnen!', '', ['Mi smo pobijedili']] ] } ],
-  g: { t: 'Mooi, mooie, mooi', u: 'Een beschrijving past zich aan het woord aan: mannelijk lijep grad, vrouwelijk lijepa crkva, onzijdig lijepo more.', vb: [['Grad je lijep.', 'De stad is mooi.'], ['Crkva je lijepa.', 'De kerk is mooi.'], ['More je lijepo.', 'De zee is mooi.']] },
+  g: { w: [['lijep', 'mooi'], ['star', 'oud'], ['velik', 'groot']], t: 'Mooi, mooie, mooi', u: 'Een beschrijving past zich aan het woord aan: mannelijk lijep grad, vrouwelijk lijepa crkva, onzijdig lijepo more.', vb: [['Grad je lijep.', 'De stad is mooi.'], ['Crkva je lijepa.', 'De kerk is mooi.'], ['More je lijepo.', 'De zee is mooi.']] },
   c: [
     ['More je _.', 'lijepo', ['lijep', 'lijepa'], 'De zee is mooi.'],
     ['Crkva je _.', 'stara', ['star', 'staro'], 'De kerk is oud.'],

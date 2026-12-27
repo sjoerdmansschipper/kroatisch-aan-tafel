@@ -59,7 +59,7 @@ function clean(x) {
     for (const k in x.done || {}) { const m = /^(\w+):[gvdx]$/.exec(k); if (m && m[1] in CI) o.done[k] = 1; }
   }
   for (const k in x.days || {}) if (/^\d{4}-\d\d-\d\d$/.test(k)) o.days[k] = num(x.days[k], 0, 0, 1e5);
-  for (const k in x.it) if (IT[k] || isCl(k)) { const i = x.it[k] || {}; o.it[k] = { b: num(i.b, 0, 0, 5) | 0, d: num(i.d, 0, 0, 1e6), t: num(i.t, 1, 0, 9e15), ...(IT[i.x] ? { x: i.x } : {}) }; }
+  for (const k in x.it) if (IT[k] || isCl(k)) { const i = x.it[k] || {}; o.it[k] = { b: num(i.b, 0, 0, 5) | 0, d: num(i.d, 0, 0, 1e6), t: num(i.t, 1, 0, 9e15), ...(i.c || i.t === 1 ? { c: 1 } : {}), ...(IT[i.x] ? { x: i.x } : {}) }; }
   if (x.sk) { o.sk = {}; for (const k of ['lees', 'luister', 'maak', 'spreek']) o.sk[k] = num(x.sk[k], 8, 0, 100); if (x.sk.m) o.sk.m = 1; }
   return o;
 }
@@ -205,17 +205,22 @@ const TITEL = ['Bezoeker', 'Gast', 'Buur', 'Vriend', 'Thuis'], trap = v => Math.
 const hard = s => s.t === 'match' ? hard({ t: 'mc', k: s.ks[0] }) : s.k ? Math.max(2, Math.min(95, 6 + IT[s.k].lv * 7 + words(s.k).length * 3 + (OFF[s.t] || 0))) : 10 + CH[s.c].lv * 7;
 function rate(s, good, K) { const n = SKT[s.t]; if (!n) return; const x = sk(); if (n === 'spreek' && !x.m) { x.spreek = niv(); x.m = 1; } const p = 1 / (1 + Math.exp(-(x[n] - hard(s)) / 12)); x[n] = Math.max(0, Math.min(100, x[n] + K * (good - p))); S.skt = Date.now(); }
 
-/* ---------- oefeningen maken ---------- */
-const near = (k, n) => {
+/* ---------- oefeningen maken ----------
+   Vaste regel: niets wordt gevraagd voordat je er een kaart van hebt gezien (c), ook niet als fout antwoord.
+   Alleen de niveautest en de toets om iets over te slaan vormen een uitzondering (vrij). */
+const geleerd = k => { const o = S.it[k]; return !!o && (!!o.c || o.b >= 2); };
+let vrij = false;
+const near = (k, n, streng) => {
   const it = IT[k], mine = N(k), me = bare(H(k)), L = niv(), mix = S.it[k]?.x;
-  const rank = x => (x === mix ? -99 : 0) + (IT[x].c === it.c ? 0 : 10) + (IT[x].l === it.l ? 0 : 1) + Math.abs(words(x).length - words(k).length) + Math.random() - (L > 40 ? sim(bare(H(x)), me) * 8 : 0);
-  return ALL.filter(x => x !== k && N(x) !== mine && bare(H(x)) !== me).map(x => [rank(x), x]).sort((a, b) => a[0] - b[0]).slice(0, n).map(x => x[1]);
+  const rank = x => (vrij || geleerd(x) ? 0 : 50) + (x === mix ? -99 : 0) + (IT[x].c === it.c ? 0 : 10) + (IT[x].l === it.l ? 0 : 1) + Math.abs(words(x).length - words(k).length) + Math.random() - (L > 40 ? sim(bare(H(x)), me) * 8 : 0);
+  const a = ALL.filter(x => x !== k && N(x) !== mine && bare(H(x)) !== me), g = a.filter(geleerd);
+  return (streng && !vrij && g.length ? g : a).map(x => [rank(x), x]).sort((a, b) => a[0] - b[0]).slice(0, n).map(x => x[1]);
 };
 const mk = (t, k, o) => {
-  if (t === 'build') { const own = tok(k).map(bare), extra = []; for (const w of near(k, 8).flatMap(tok)) if (!own.includes(bare(w)) && !extra.some(e => bare(e) === bare(w))) extra.push(w); return { t, k, tiles: shuf([...tok(k), ...extra.slice(0, niv() < 15 ? 1 : niv() < 45 ? 3 : 5)]), ...o }; }
+  if (t === 'build') { const own = tok(k).map(bare), extra = []; for (const w of near(k, 8, 1).filter(x => vrij || geleerd(x)).flatMap(tok)) if (!own.includes(bare(w)) && !extra.some(e => bare(e) === bare(w))) extra.push(w); return { t, k, tiles: shuf([...tok(k), ...extra.slice(0, niv() < 15 ? 1 : niv() < 45 ? 3 : 5)]), ...o }; }
   if (t === 'speak') return { t, k, mem: niv() > 35 || (S.it[k]?.b || 0) >= 3, ...o };
   if (t === 'card' || t === 'type' || t === 'dict') return { t, k, ...o };
-  return { t, k, o: shuf([k, ...near(k, niv() < 15 ? 2 : 3)]), ...o };
+  return { t, k, o: shuf([k, ...near(k, niv() < 15 ? 2 : 3, t === 'mcr')]), ...o };
 };
 const cloze = (c, i, o) => { const [, g, f] = CH[c].c[i]; return { t: 'cloze', c, i, o: shuf([g, ...f]), ...o }; };
 const ckey = s => s.t === 'cloze' ? `#${CH[s.c].id}:${s.i}` : s.k;
@@ -224,19 +229,22 @@ const gram = c => vlag([{ t: 'gram', c, ph: 'Uitleg' }, ...CH[c].c.map((_, i) =>
 const story = (c, r) => vlag([{ t: 'story', c, r, ph: 'Verhaal' }, ...CH[c].v.q.map((q, i) => ({ t: 'sq', c, i, o: shuf(q[1]), ph: 'Verhaal' }))], CH[c].id + ':v');
 const gesprek = c => { const d = CH[c].dlg; return vlag([...d.s.flatMap((x, n) => x[0] === 'j' ? [{ t: 'dlg', c, n, k: x[1], o: shuf([x[1], ...x[2]]), ph: 'Gesprek' }] : []), ...(d.s.at(-1)[0] === 'z' ? [{ t: 'dlg', c, n: d.s.length, ph: 'Gesprek' }] : [])], CH[c].id + ':d'); };
 
+// Zinnen voor een gesprek die nog geen kaart hadden, krijgen die vlak ervoor.
+const voorGesprek = st => uniq(st.filter(s => s.t === 'dlg' && s.k && !geleerd(s.k)).map(s => s.k)).map(k => ({ t: 'card', k, ph: 'Gesprek' }));
+
 /* ---------- herhalen met tussenpozen ---------- */
-const seen = () => Object.keys(S.it).filter(k => IT[k]), due = () => Object.keys(S.it).filter(k => (IT[k] || isCl(k)) && S.it[k].d <= dnum());
+const seen = () => Object.keys(S.it).filter(k => IT[k] && geleerd(k)), due = () => Object.keys(S.it).filter(k => (IT[k] ? geleerd(k) : isCl(k)) && S.it[k].d <= dnum());
 const DAYS = [0, 1, 3, 7, 16, 35];
 function mark(k, good, x, sprong) {
   const o = S.it[k] || { b: 0, d: 0, t: 0 }, b = good ? Math.min(5, o.d <= dnum() || !o.t ? o.b + (sprong || 1) : o.b) : Math.max(0, o.b - (o.b > 2 ? 2 : 1));
-  S.it[k] = { b, d: good ? (o.d > dnum() ? o.d : dnum() + DAYS[b]) : dnum(), t: Date.now(), ...(x || (o.x && !good) ? { x: x || o.x } : {}) };
+  S.it[k] = { b, d: good ? (o.d > dnum() ? o.d : dnum() + DAYS[b]) : dnum(), t: Date.now(), ...(o.c ? { c: 1 } : {}), ...(x || (o.x && !good) ? { x: x || o.x } : {}) };
 }
 const vers = k => Date.now() - (S.it[k]?.t || 0) < 9e5 ? 3 : 0, zwak = ks => shuf(ks).sort((a, b) => (S.it[a]?.b || 0) + vers(a) - (S.it[b]?.b || 0) - vers(b));
 
 /* ---------- volgorde van het verhaal ---------- */
 const volg = () => { const g = CI[S.doel], o = [...CORE]; o.splice(4, 0, g); return [...o, ...CH.keys()].filter((c, i, a) => a.indexOf(c) === i); };
 const kent = c => !!S.done[CH[c].id + ':x'] || CORE.indexOf(c) > -1 && CORE.indexOf(c) < S.start;
-const nieuwe = c => items(c).filter(k => !S.it[k]);
+const nieuwe = c => items(c).filter(k => !geleerd(k));
 const af = c => !nieuwe(c).length && 'gvd'.split('').every(x => S.done[CH[c].id + ':' + x]);
 const nextCh = () => volg().find(c => !kent(c) && !af(c));
 const deel = c => { const n = items(c).length; return kent(c) ? 1 : (n - nieuwe(c).length + 'gvd'.split('').filter(x => S.done[CH[c].id + ':' + x]).length * 3) / (n + 9); };
@@ -248,13 +256,13 @@ function plan() {
   const c = nextCh(), z = S.size, id = c === undefined ? '' : CH[c].id, tempo = S.acc > .92 ? 1.5 : S.acc > .75 ? 1 : .6;
   let n = Math.max(3, Math.round([4, 6, 9][z] * tempo)); const nw = c === undefined ? [] : nieuwe(c); if (nw.length - n < 3) n = Math.min(nw.length, n + 2);
   const main = nw.length ? nw.slice(0, n) : c === undefined ? zwak(uniq([...due().filter(k => IT[k]), ...seen()])).slice(0, [5, 8, 12][z]) : zwak(items(c)).slice(0, [3, 4, 6][z]);
-  const rest = nw.length - (nw.length ? n : 0), p = c === undefined ? 1 : 1 - rest / items(c).length, has = x => S.done[id + ':' + x];
+  const rest = nw.length - (nw.length ? n : 0), has = x => S.done[id + ':' + x];
   // opwarmen: wat vandaag terug moet komen, plus een controle van overgeslagen hoofdstukken
   const oud = uniq([...due(), ...seen()]).filter(k => !main.includes(k)), d = dnum(), wm = zwak(oud).sort((a, b) => (S.it[a].d > d) - (S.it[b].d > d)).slice(0, [4, 7, 11][z]);
   const ctrl = shuf(volg().filter(kent).flatMap(nieuwe)).slice(0, [1, 2, 3][z]);
   const post = []; let wat = [];
   if (c !== undefined) {
-    const g = !has('g') && p >= .25, v = !has('v') && p >= .55 && (z || !g);
+    const g = !rest && !has('g'), v = !rest && !has('v') && (z || !g); // pas als alle zinnen van het hoofdstuk geleerd zijn
     if (g) { post.push(...gram(c)); wat.push('uitleg'); }
     if (v) { post.push(...story(c)); wat.push('een verhaal'); }
     if (!rest && !has('d') && (has('g') || g) && (has('v') || v) && (z || !(g || v))) { post.push(...gesprek(c)); wat.push('een gesprek'); }
@@ -273,13 +281,13 @@ const warm = (k, i) => {
   return mk(t, k, o);
 };
 function prog() {
-  const p = plan(), pre = [...p.wm.map(warm)]; p.ctrl.forEach((k, i) => pre.splice(Math.random() * (pre.length + 1) | 0, 0, mk(i % 2 ? 'listen' : 'mcr', k, { ph: 'Ken je dit nog?', ctrl: 1 })));
+  const p = plan(), pre = [...p.wm.map(warm)]; p.ctrl.forEach((k, i) => pre.splice(i * 2, 0, { t: 'card', k, ph: 'Opfrissen', ctrl: 1 })); p.ctrl.forEach((k, i) => pre.push(mk(i % 2 ? 'mcr' : 'listen', k, { ph: 'Opfrissen', ctrl: 1 })));
   adapt('prog', 'Training', p.main, pre, p.post, [3, 4, 6][S.size]);
 }
 function adapt(id, name, ks, pre = [], post = [], spT = 3) {
   const L = niv(), q = {};
-  for (const k of ks) { const o = S.it[k], g = L < 18 && !(o && o.b > 2) ? 3 : 4; q[k] = { r: Math.min(g, !o ? 0 : o.b >= 4 ? 4 : o.b >= 2 ? 3 : o.b), g, w: 0 }; }
-  ses = { id, name, steps: pre, i: 0, ok: 0, bad: 0, pts: 0, q, sp: 0, spT, max: pre.length + Math.min(36, 8 + Math.round(ks.length * 3.2)), post, np: pre.length, nd: post.length, nw: ks.filter(k => !S.it[k]).length };
+  for (const k of ks) { const o = S.it[k], g = L < 18 && !(o && o.b > 2) ? 3 : 4; q[k] = { r: Math.min(g, !geleerd(k) ? 0 : o.b >= 4 ? 4 : o.b >= 2 ? 3 : o.b), g, w: 0 }; }
+  ses = { id, name, steps: pre, i: 0, ok: 0, bad: 0, pts: 0, q, sp: 0, spT, max: pre.length + Math.min(36, 8 + Math.round(ks.length * 3.2)), post, np: pre.length, nd: post.length, nw: ks.filter(k => !geleerd(k)).length };
   if (!pre.length) ses.steps.push(pick()); saveSes(); render();
 }
 // Trede per zin: 0 nieuw, 1 herkennen, 2 luisteren of kiezen, 3 bouwen, 4 zelf zeggen of schrijven.
@@ -289,10 +297,11 @@ function pick() {
   const open = ks.filter(k => q[k].r > 0 && q[k].r <= q[k].g), neu = ks.filter(k => !q[k].r);
   const spoken = eigen.filter(s => s.t === 'speak').map(s => s.k), rijp = ks.find(k => q[k].r > q[k].g && !spoken.includes(k));
   if (rijp && ses.sp < ses.spT && last && last.t !== 'speak') return put('speak', rijp);
+  if (ses.steps.length >= ses.max && neu.length) { q[neu[0]].r = 1; return put('card', neu[0]); }
   if (ses.steps.length < ses.max && (open.length || neu.length)) {
     const again = open.find(k => q[k].re && k !== last?.k); if (again) { q[again].re = 0; return { t: 'card', k: again, re: 1, ph: 'Nieuw' }; }
     const snel = L > 45 || S.acc > .94 && L > 25;
-    if (neu.length && (open.length < 2 || (open.length < (snel ? 5 : 3) && last?.t !== 'card'))) { const k = neu[0]; if (snel) { q[k].r = 2; return put(weak('luister', 'maak') ? 'listen' : 'mcr', k); } q[k].r = 1; return put('card', k); }
+    if (neu.length && (open.length < 2 || (open.length < (snel ? 5 : 3) && last?.t !== 'card'))) { const k = neu[0]; q[k].r = snel ? 2 : 1; return put('card', k); }
     if (!ses.m && eigen.length > 9) { const m = ks.filter(k => q[k].r > 1).slice(0, 5); if (m.length > 3) { ses.m = 1; return { t: 'match', ks: shuf(m), ph: 'Nieuw' }; } }
     const c = open.filter(k => k !== last?.k), k = (c.length ? c : open).map(k => [q[k].r - q[k].w * .6 + Math.random(), k]).sort((a, b) => a[0] - b[0])[0][1], n = words(k).length, r = q[k].r;
     const ear = () => { const x = sk(); return x.luister < Math.min(x.lees, x.maak) - 6 && Math.random() < .55; };
@@ -303,7 +312,7 @@ function pick() {
     if (L > 28 && n < 6 && Math.random() < .25) return put('dict', k);
     return put(n > (L > 50 ? 6 : 4) || weak('spreek', 'maak') ? 'speak' : 'type', k);
   }
-  if (ses.sp < ses.spT) { const k = shuf(ks).filter(k => !spoken.includes(k) && S.it[k]).sort((a, b) => (words(b).length > 1) - (words(a).length > 1))[0]; if (k) return put('speak', k); }
+  if (ses.sp < ses.spT) { const k = shuf(ks).filter(k => !spoken.includes(k) && geleerd(k)).sort((a, b) => (words(b).length > 1) - (words(a).length > 1))[0]; if (k) return put('speak', k); }
   if (ses.id === 'prog' && ses.steps.filter(s => s.t === 'listen' || s.t === 'dict').length < 2) return put('listen', shuf(ks.filter(k => k !== last?.k))[0] || ks[0]);
   return null;
 }
@@ -313,16 +322,17 @@ const pct = () => { if (!ses.q) return ses.i / (ses.n || ses.steps.length); cons
 /* ---------- toetsen ----------
    Niveautest: goed is een hoofdstuk omhoog, fout of ‘weet ik niet’ een hoofdstuk omlaag. */
 const TESTN = 14;
-function testQ() {
+function testQ() { vrij = true; const s = vraag(); vrij = false; return s; }
+function vraag() {
   const c = CORE[Math.max(0, Math.min(9, Math.round(ses.lvl)))], n = ses.i % 5, used = ses.steps.map(ckey);
   if (n === 4) { const i = shuf([0, 1, 2, 3]).find(i => !used.includes(`#${CH[c].id}:${i}`)); if (i !== undefined) return cloze(c, i); }
   const t = ['mc', 'listen', 'mcr', 'build', 'mcr'][n], ks = shuf(items(c).filter(k => !used.includes(k) && (t !== 'build' || words(k).length > 2)));
   return mk(ks.length ? t : 'mcr', ks[0] || shuf(ALL.filter(k => !used.includes(k)))[0]);
 }
 function test() { ses = { id: 'test', name: 'Niveautest', steps: [], i: 0, ok: 0, bad: 0, pts: 0, lvl: 1, rij: 0, log: [], low: 0, n: TESTN }; ses.steps.push(testQ()); saveSes(); render(); }
-function toets(c) { const ks = shuf(items(c)).sort((a, b) => (words(b).length > 1) - (words(a).length > 1)); start('toets', CH[c].t, shuf([...ks.slice(0, 8).map((k, i) => mk(['mcr', 'listen', 'build', 'type'][i % 4] === 'build' && words(k).length < 2 ? 'mcr' : ['mcr', 'listen', 'build', 'type'][i % 4], k)), cloze(c, 0), cloze(c, 2)])); ses.c = c; ses.vast = 1; saveSes(); }
+function toets(c) { vrij = true; const ks = shuf(items(c)).sort((a, b) => (words(b).length > 1) - (words(a).length > 1)); start('toets', CH[c].t, shuf([...ks.slice(0, 8).map((k, i) => mk(['mcr', 'listen', 'build', 'type'][i % 4] === 'build' && words(k).length < 2 ? 'mcr' : ['mcr', 'listen', 'build', 'type'][i % 4], k)), cloze(c, 0), cloze(c, 2)])); vrij = false; ses.c = c; ses.vast = 1; saveSes(); }
 const start = (id, name, steps) => { ses = { id, name, steps, i: 0, ok: 0, bad: 0, pts: 0 }; saveSes(); render(); };
-const voorraad = () => { const s = seen(); return s.length >= 10 ? s : uniq([...s, ...items(CORE[0])]); };
+const voorraad = seen;
 const LOS = {
   spreek: () => start('los', 'Spreken', zwak(voorraad()).sort((a, b) => (words(b).length > 1) - (words(a).length > 1)).slice(0, 12).map(k => mk('speak', k))),
   luister: () => { const vh = [...CH.keys()].filter(c => S.done[CH[c].id + ':v']); start('los', 'Luisteren', [...zwak(voorraad()).slice(0, 10).map((k, i) => mk(i % 3 === 2 && niv() > 20 && words(k).length < 6 ? 'dict' : 'listen', k)), ...(vh.length ? story(shuf(vh)[0], 1) : [])]); },
@@ -337,7 +347,7 @@ const foot = (cls, h, b, dis) => { const f = $('#ft'); f.className = cls; f.inne
 function result(good, extra = '', opt = {}) {
   locked = true; const s = cur(), isT = ses.id === 'test', key = ckey(s); try { rec?.abort(); } catch {}
   const quick = good && s.k && !opt.self && Date.now() - s.at < 3500 + words(s.k).length * 900;
-  if (key && s.t !== 'dlg' && !s.again && (!isT || good)) mark(key, good, opt.x, s.ctrl ? 3 : quick && sk()[SKT[s.t]] > hard(s) ? 2 : 1);
+  if (key && s.t !== 'dlg' && !s.again && !isT && (!ses.vast || geleerd(key))) mark(key, good, opt.x, s.ctrl ? 3 : quick && sk()[SKT[s.t]] > hard(s) ? 2 : 1);
   if (!s.again && !opt.self && s.t !== 'dlg') { rate(s, good, isT ? 12 : 5); if (s.t !== 'match' && !isT) S.acc = S.acc * .94 + .06 * good; }
   if (isT) { ses.log.push(ses.lvl); ses.rij = good ? ses.rij + 1 : 0; ses.low = !good && ses.lvl <= 0 ? ses.low + 1 : 0; ses.lvl = Math.max(0, Math.min(9, ses.lvl + (good ? (ses.rij > 1 ? 2 : 1) : -1))); }
   const q = s.ph !== 'Opwarmen' && ses.q?.[s.k];
@@ -353,11 +363,11 @@ function result(good, extra = '', opt = {}) {
 }
 function next() {
   hush(); try { rec?.abort(); } catch {} rec = null; const s = cur();
-  if (s.t === 'card' && !S.it[s.k]) { S.it[s.k] = { b: 0, d: dnum(), t: 1 }; }
+  if (s.t === 'card') { const o = S.it[s.k]; S.it[s.k] = o ? { ...o, c: 1, t: Date.now() } : { b: 0, d: dnum(), t: 1, c: 1 }; }
   if (s.vlag) { S.done[s.vlag] = 1; } if (s.t === 'card' || s.vlag) save();
   if (ses.q?.[s.k] && s.t === 'speak' && !ses.fin) ses.q[s.k].r = ses.q[s.k].g + 1;
   if (ses.id === 'test' && ses.i + 1 < TESTN && ses.low < 4) { ses.i++; ses.steps.push(testQ()); ses.i--; }
-  if (ses.q && ses.i + 1 >= ses.steps.length) { let n = ses.na ? null : pick(); if (!n) { ses.na = 1; n = ses.post.shift(); } if (n) ses.steps.push(n); }
+  if (ses.q && ses.i + 1 >= ses.steps.length) { let n = ses.na ? null : pick(); if (!n) { ses.na = 1; if (ses.post[0]?.t === 'dlg') ses.post.unshift(...voorGesprek(ses.post)); n = ses.post.shift(); } if (n) ses.steps.push(n); }
   ses.i++; ses.fin = false;
   if (ses.i >= ses.steps.length) return finish(); saveSes(); render();
 }
@@ -367,8 +377,8 @@ function finish() {
   const pts = ses.pts + 5, k = day(), tot = ses.ok + ses.bad, pc = tot ? Math.round(ses.ok / tot * 100) : 100; S.days[k] = (S.days[k] || 0) + pts;
   if (ses.id === 'test') return testEnd();
   if (ses.id === 'toets') {
-    const c = ses.c, ok = pc >= 80; if (ok) { S.done[CH[c].id + ':x'] = 1; items(c).forEach(k => { if (!S.it[k]) S.it[k] = { b: 2, d: dnum() + 3, t: Date.now() }; }); }
-    return einde(`${face(WIE[CH[c].who], 110)}<h2>${ok ? 'Dit ken je al!' : 'Nog even oefenen'}</h2><p class="q">${pc}%</p><p>${ok ? 'Je slaat dit hoofdstuk over. De zinnen komen nog af en toe terug om te kijken of ze blijven hangen.' : 'Vanaf 80% sla je een hoofdstuk over. Doe het gewoon mee in je training, dan gaat het vanzelf goed.'}</p>`, DOOR);
+    const c = ses.c, ok = pc >= 80; if (ok) S.done[CH[c].id + ':x'] = 1;
+    return einde(`${face(WIE[CH[c].who], 110)}<h2>${ok ? 'Dit ken je al!' : 'Nog even oefenen'}</h2><p class="q">${pc}%</p><p>${ok ? 'Je slaat dit hoofdstuk over. Af en toe frissen we er een zin uit op.' : 'Vanaf 80% sla je een hoofdstuk over. Doe het gewoon mee in je training, dan gaat het vanzelf goed.'}</p>`, DOOR);
   }
   const c = nextCh(), nw = ses.nw || 0, t = trap(niv());
   einde(`${face(AV[S.av], 110)}<h2>${ses.id === 'prog' ? 'Goed gedaan' + (S.name ? ', ' + esc(S.name) : '') + '!' : esc(ses.name) + ': klaar!'}</h2><p class="q">${pc}%</p><p>van je antwoorden was goed.${nw ? ` Je leerde ${nw} nieuwe ${nw === 1 ? 'zin' : 'zinnen'}.` : ''}</p><p>${S.acc > .92 ? 'Het gaat je makkelijk af. Je krijgt nu sneller nieuwe stof.' : S.acc < .75 ? 'Het was pittig. Je krijgt nu wat minder nieuws en meer herhaling.' : 'Dit tempo past goed bij je.'}</p><p>${c === undefined ? 'Je hebt het hele verhaal gehad. De training blijft alles voor je herhalen.' : `Je zit in hoofdstuk <b>${esc(CH[c].t)}</b> en bent nu <b>${TITEL[t]}</b>.`}</p>`, DOOR);
@@ -376,7 +386,7 @@ function finish() {
 function testEnd() {
   const g = ses.log.slice(-6).concat(ses.lvl), top = Math.max(0, Math.min(9, Math.floor(g.reduce((a, b) => a + b, 0) / g.length - .3)));
   S.start = top; S.test = S.skt = Date.now(); S.ob = 1; const c = nextCh();
-  einde(`${face(WIE.ana, 110)}<h2>Je begint als ${nvn(niv()).toLowerCase()}</h2>${bars()}<p>${top ? `Je kent al een flink stuk. Je stapt in bij <b>${esc(CH[c].t)}</b>. Af en toe vraag ik iets uit eerdere hoofdstukken, om te kijken of het echt vastzit.` : 'We beginnen bij het begin. Je hoeft nog niets te kennen.'}</p><p>Gaat het te makkelijk of te moeilijk? De training past zich na elk antwoord aan.</p>`, '<button class="btn" id="nx" data-a="prog">Start mijn eerste training</button><button class="lnk" data-a="home">Eerst rondkijken</button>');
+  einde(`${face(WIE.ana, 110)}<h2>Je begint als ${nvn(niv()).toLowerCase()}</h2>${bars()}<p>${top ? `Je kent al een flink stuk. Je stapt in bij <b>${esc(CH[c].t)}</b>. Af en toe frissen we iets op uit eerdere hoofdstukken.` : 'We beginnen bij het begin. Je hoeft nog niets te kennen.'}</p><p>Gaat het te makkelijk of te moeilijk? De training past zich na elk antwoord aan.</p>`, '<button class="btn" id="nx" data-a="prog">Start mijn eerste training</button><button class="lnk" data-a="home">Eerst rondkijken</button>');
 }
 const bars = () => { const x = sk(); return `<div class="lv">${Object.keys(SKN).map(k => { const o = k === 'spreek' && !x.m; return `<div><span>${SKN[k]}</span><div class="pr"><i style="width:${o ? 0 : Math.max(4, x[k])}%"></i></div><b>${o ? 'nog open' : nvn(x[k])}</b></div>`; }).join('')}</div>`; };
 
@@ -388,7 +398,7 @@ function render() {
   const opts = f => `<div class="op">${s.o.map((k, i) => `<button data-a="opt" data-i="${i}">${esc(f(k))}</button>`).join('')}</div>`;
   const full = s.k ? `<div class="big"><p class="hr" lang="hr">${esc(t)}</p><p class="nl">${IT[s.k] ? esc(N(s.k)) : ''}</p><p class="kl">Klinkt als: ${esc(klank(t))}</p>${twee(t)}</div>` : '';
   const inp = `<form data-f="type" class="sk"><input class="fld" id="ty" lang="hr" aria-label="Jouw antwoord" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><div class="dk">${[...'čćšžđ'].map(c => `<button type="button" data-a="ch" data-c="${c}">${c}</button>`).join('')}</div></form>${test ? '' : '<button class="lnk l" data-a="giveup">Ik weet het niet</button>'}`;
-  if (s.t === 'card') { put(`<h2>${s.re ? 'Nog even goed kijken' : 'Nieuw'}</h2>${full}${TIP(s.k) ? `<p class="tip">${esc(TIP(s.k))}</p>` : ''}`); foot('', '', 'Verder'); say(t); }
+  if (s.t === 'card') { put(`<h2>${s.re ? 'Nog even goed kijken' : s.ctrl ? 'Opfrissen' : 'Nieuw'}</h2>${full}${TIP(s.k) ? `<p class="tip">${esc(TIP(s.k))}</p>` : ''}`); foot('', '', 'Verder'); say(t); }
   if (s.t === 'mc') { put(`<h2>Wat betekent dit?</h2><div class="big"><p class="hr" lang="hr">${esc(t)}</p>${twee(t)}</div>${opts(N)}`); foot('', '', ''); say(t); }
   if (s.t === 'mcr') { put(`<h2>Hoe zeg je ‘${esc(N(s.k))}’</h2>${opts(H)}`); foot('', '', ''); }
   if (s.t === 'listen') { put(`<h2>Wat hoor je?</h2><div class="big">${twee(t)}</div>${opts(N)}<button class="lnk l" data-a="skip">Ik kan nu niet luisteren</button>`); foot('', '', ''); say(t); }
@@ -400,11 +410,11 @@ function render() {
     put(`<h2>${s.mem ? 'Zeg het uit je hoofd' : 'Zeg het hardop'}</h2><div id="sh">${s.mem ? `<div class="big"><p class="nl">${esc(N(s.k))}</p><div class="au"><button class="ab" data-a="peek">Laat de zin zien</button></div></div>` : full}</div><div id="sb"></div>`); s.full = full; foot('', '', 'Overslaan');
     speakBlock($('#sb'), s.k, (g, self) => { if (s.mem) $('#sh').innerHTML = full; if (!locked) result(g, g ? (self ? 'Vergelijk gerust nog een keer met de stem.' : 'Je bent goed te verstaan.') : 'Deze zin komt vanzelf terug.', { self, head: g ? '' : 'Volgende keer beter' }); }); if (!s.mem) say(t);
   }
-  if (s.t === 'gram') { const g = CH[s.c].g; put(`<h2>${esc(g.t)}</h2><p class="vr">${esc(g.u)}</p><ul class="li">${g.vb.map(v => `<li>${spk(F(v[0]))}<div><b lang="hr">${esc(F(v[0]))}</b><small>${esc(v[1])}</small></div></li>`).join('')}</ul>`); foot('', '', 'Oefenen'); }
+  if (s.t === 'gram') { const g = CH[s.c].g; put(`<h2>${esc(g.t)}</h2><p class="vr">${esc(g.u)}</p><ul class="li">${g.vb.map(v => `<li>${spk(F(v[0]))}<div><b lang="hr">${esc(F(v[0]))}</b><small>${esc(v[1])}</small></div></li>`).join('')}</ul>${g.w ? `<h3>Woorden die je hierbij nodig hebt</h3><ul class="li">${g.w.map(v => `<li>${spk(v[0])}<div><b lang="hr">${esc(v[0])}</b><small>${esc(v[1])}</small></div></li>`).join('')}</ul>` : ''}`); foot('', '', 'Oefenen'); }
   if (s.t === 'cloze') { const x = CH[s.c].c[s.i]; put(`<h2>Welk woord past?</h2><div class="big"><p class="hr" lang="hr" id="gat">${esc(x[0]).replace('_', '<span class="gat">&nbsp;</span>')}</p><p class="nl">${esc(x[3])}</p></div>${opts(w => w)}`); foot('', '', ''); }
-  if (s.t === 'story') { const v = CH[s.c].v; put(`<h2>${esc(v.t)}</h2><p class="vr">${s.r ? 'Dit verhaal ken je. Probeer het nu zonder tekst te volgen.' : 'Luister eerst. Je hoeft niet elk woord te kennen.'}</p><div class="au dn"><button class="btn sm" data-a="speel">${IC.snd}Speel af</button><button class="lnk" data-a="toon" data-w="hr"${s.r ? '' : ' hidden'}>Toon tekst</button><button class="lnk" data-a="toon" data-w="nl">Toon vertaling</button></div><div class="ch ${s.r ? 'geen' : ''} nonl" id="vh">${v.s.map((x, i) => bub(x[0], F(x[1]), F(x[2]), i)).join('')}</div>`); foot('', '', 'Naar de vragen'); if (ses.i) speel(); }
+  if (s.t === 'story') { const v = CH[s.c].v; put(`<h2>${esc(v.t)}</h2><p class="vr">${s.r ? 'Dit verhaal ken je. Probeer het nu zonder tekst te volgen.' : 'Luister en lees mee. De vertaling staat eronder.'}</p><div class="au dn"><button class="btn sm" data-a="speel">${IC.snd}Speel af</button><button class="lnk" data-a="toon" data-w="hr"${s.r ? '' : ' hidden'}>Toon tekst</button><button class="lnk" data-a="toon" data-w="nl">Vertaling aan of uit</button></div><div class="ch ${s.r ? 'geen nonl' : ''}" id="vh">${v.s.map((x, i) => bub(x[0], F(x[1]), F(x[2]), i)).join('')}</div>`); foot('', '', 'Naar de vragen'); if (ses.i) speel(); }
   if (s.t === 'sq') { const v = CH[s.c].v; put(`<h2>${esc(v.q[s.i][0])}</h2><button class="btn sm l" data-a="speel">${IC.snd}Luister nog eens</button>${opts(w => w)}`); foot('', '', ''); }
-  if (s.t === 'dlg') chat(s);
+  if (s.t === 'dlg') { if (s.k) { const o = s.o.filter(k => k === s.k || geleerd(k)); s.o = o.length > 1 ? o : shuf([s.k, ...near(s.k, 2, 1)]); } chat(s); }
 }
 const bub = (w, hr, nl, i) => `<div class="bb" data-n="${i}">${face(WIE[w], 44)}<div><b lang="hr">${esc(hr)}</b><span>${esc(nl)}</span></div>${spk(hr)}</div>`;
 function speel() { const v = CH[cur().c].v.s, s = cur(); let i = 0; const stap = () => { document.querySelectorAll('.bb.nu').forEach(e => e.classList.remove('nu')); if (!ses || cur() !== s || i >= v.length) return; document.querySelector(`.bb[data-n="${i}"]`)?.classList.add('nu'); say(F(v[i++][1]), 0, () => setTimeout(stap, 250)); }; stap(); }
@@ -480,7 +490,7 @@ function vandaag() {
 function boek() {
   const nu = nextCh();
   $('#pg').innerHTML = `<div class="w"><h1>Het verhaal</h1><p class="in">Je training loopt hier vanzelf doorheen. Wil je iets overslaan of opnieuw doen, tik dan op een hoofdstuk.</p><div class="fos">${volg().map((c, i) => { const h = CH[c], d = deel(c), knop = (a, t) => `<button class="lnk" data-a="${a}" data-c="${c}">${t}</button>`;
-    return `<details class="fo hs" name="hs"><summary>${face(WIE[h.who], 52)}<span><b>${i + 1}. ${esc(h.t)}</b><small>${kent(c) ? 'Ken je al' : af(c) ? 'Klaar' : c === nu ? 'Hier ben je nu' : d ? 'Begonnen' : esc(h.d)}</small></span></summary><p class="in">${esc(h.in)}</p><div class="kn">${h.les.map((l, li) => `<button class="lnk" data-a="les" data-c="${c}" data-l="${li}">${esc(l.t)}</button>`).join('')}${knop('gram', 'Uitleg: ' + esc(h.g.t))}${knop('story', 'Verhaal: ' + esc(h.v.t))}${knop('dlg', 'Gesprek: ' + esc(h.dlg.t))}</div>${kent(c) || af(c) ? '' : `<button class="btn sm" data-a="toets" data-c="${c}">Ken ik al: doe de toets</button>`}</details>`; }).join('')}</div></div>`;
+    return `<details class="fo hs" name="hs"><summary>${face(WIE[h.who], 52)}<span><b>${i + 1}. ${esc(h.t)}</b><small>${kent(c) ? 'Ken je al' : af(c) ? 'Klaar' : c === nu ? 'Hier ben je nu' : d ? 'Begonnen' : esc(h.d)}</small></span></summary><p class="in">${esc(h.in)}</p><div class="kn">${h.les.map((l, li) => `<button class="lnk" data-a="les" data-c="${c}" data-l="${li}">${esc(l.t)}</button>`).join('')}${kent(c) || !nieuwe(c).length ? knop('gram', 'Uitleg: ' + esc(h.g.t)) + knop('story', 'Verhaal: ' + esc(h.v.t)) + knop('dlg', 'Gesprek: ' + esc(h.dlg.t)) : ''}</div>${kent(c) || !nieuwe(c).length ? '' : '<p class="in">De uitleg, het verhaal en het gesprek komen vrij als je alle zinnen hebt geleerd.</p>'}${kent(c) || af(c) ? '' : `<button class="btn sm" data-a="toets" data-c="${c}">Ken ik al: doe de toets</button>`}</details>`; }).join('')}</div></div>`;
 }
 function los() {
   const r = (k, t, s) => `<li><div><b>${t}</b><small>${s}</small></div><button class="btn sm" data-a="los" data-k="${k}">Start</button></li>`;
@@ -506,9 +516,9 @@ document.addEventListener('click', async e => {
   if (a === 'les') adapt('los', CH[c].les[+b.dataset.l].t, CH[c].les[+b.dataset.l].i.map(x => x[0]));
   if (a === 'gram') start('los', 'Uitleg', gram(c));
   if (a === 'story') start('los', 'Verhaal', story(c));
-  if (a === 'dlg') start('los', 'Gesprek', gesprek(c));
+  if (a === 'dlg') start('los', 'Gesprek', [...voorGesprek(gesprek(c)), ...gesprek(c)]);
   if (a === 'toets') toets(c);
-  if (a === 'los') LOS[b.dataset.k]();
+  if (a === 'los') { if (seen().length < 8 || b.dataset.k === 'invul' && !CH.some(h => S.done[h.id + ':g'])) prog(); else LOS[b.dataset.k](); }
   if (a === 'home') { hush(); tab = 'home'; home(); scrollTo(0, 0); }
   if (a === 'quit') { hush(); try { rec?.abort(); } catch {} rec = null; if (ses?.pts) { S.days[day()] = (S.days[day()] || 0) + ses.pts; } ses = null; saveSes(); save(); bewaar(); if (!S.ob) stap = 0; home(); }
   if (a === 'next') { if (!locked && s.t === 'build') checkBuild(); else if (!locked && (s.t === 'type' || s.t === 'dict')) checkType(); else next(); }
@@ -526,7 +536,7 @@ document.addEventListener('click', async e => {
     document.querySelectorAll('.op button').forEach((y, i) => { y.disabled = true; if (s.o[i] === goed) y.className = 'g'; else if (y === b) y.className = 'b'; });
     if (x) { const vol = x[0].replace('_', x[1]); $('#gat').innerHTML = esc(x[0]).replace('_', `<span class="vol">${esc(x[1])}</span>`); say(vol); return result(good, good ? '' : `<b lang="hr">${esc(vol)}</b><br>De uitleg ‘${esc(CH[s.c].g.t)}’ staat bij Verhaal.`); }
     if (s.t === 'sq') return result(good, good ? '' : `Het goede antwoord is: <b>${esc(goed)}</b>`);
-    if (s.t === 'mcr' || !good) say(H(s.k)); result(good, good ? (s.t === 'listen' ? `<b lang="hr">${esc(H(s.k))}</b>` : '') : `<b lang="hr">${esc(H(s.k))}</b> = ${esc(N(s.k))}<br>Jij koos <span lang="hr">${esc(H(k))}</span> = ${esc(N(k))}`, { x: good ? null : k });
+    if (s.t === 'mcr' || !good) say(H(s.k)); result(good, good ? (s.t === 'listen' ? `<b lang="hr">${esc(H(s.k))}</b>` : '') : `<b lang="hr">${esc(H(s.k))}</b> = ${esc(N(s.k))}${geleerd(k) ? `<br>Jij koos <span lang="hr">${esc(H(k))}</span> = ${esc(N(k))}` : ''}`, { x: good ? null : k });
   }
   if (a === 'm' && !locked) {
     const c = b.dataset.c, k = s[c][+b.dataset.i]; if (c === 'L') say(H(k));
