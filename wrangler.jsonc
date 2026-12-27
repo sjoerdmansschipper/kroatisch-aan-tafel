@@ -1,0 +1,12 @@
+{
+  "name": "kroatisch-aan-tafel",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public", "run_worker_first": ["/api/*"] },
+  "durable_objects": { "bindings": [
+    { "name": "VOORTGANG", "class_name": "Voortgang" },
+    { "name": "REM", "class_name": "Rem" }
+  ] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Voortgang", "Rem"] }],
+  "observability": { "enabled": false }
+}

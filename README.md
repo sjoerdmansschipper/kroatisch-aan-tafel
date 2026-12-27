@@ -1,10 +1,10 @@
-# Kroatisch aan tafel
+# Hajde! Kroatisch leren
 
-Web-app om Kroatisch te leren voor gesprekken met je schoonfamilie. Gewone HTML, CSS en JavaScript, zonder bouwstap.
+Web-app met een verhaal in Split. Gewone HTML, CSS en JavaScript, zonder bouwstap.
 
-- `data.js`: alle lessen en gesprekken
-- `app.js`: de oefeningen, het niveau en het dagprogramma
-- `stem.mp3` en `stem.json`: ingebouwde reservestem
-- `sw.js`: zorgt dat de app zonder internet werkt. Verander bij elke aanpassing de versie in `V`, anders blijven telefoons de oude versie tonen.
+- `public/data.js`: hoofdstukken, zinnen, uitleg, verhalen en gesprekken
+- `public/app.js`: oefeningen, niveau, training, profiel en bewaarcode
+- `public/sw.js`: laat de app zonder internet werken. Verander bij elke aanpassing de versie in `V`, anders blijven telefoons de oude versie tonen.
+- `src/index.js`: bewaart voortgang op Cloudflare achter een zelfgekozen code
 
-Cloudflare Pages: build-commando leeg, output-map `/`.
+Lokaal draaien: `npm install` en dan `npm run dev`. Cloudflare zet elke push naar `main` online met `npx wrangler deploy`.

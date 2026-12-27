@@ -1,14 +1,14 @@
 {
- "name": "Kroatisch aan tafel",
- "short_name": "Kroatisch",
- "description": "Kroatisch leren voor gesprekken met je schoonfamilie.",
+ "name": "Hajde! Kroatisch leren",
+ "short_name": "Hajde!",
+ "description": "Leer Kroatisch met een verhaal in Split, op jouw niveau.",
  "lang": "nl",
  "id": "./",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
- "background_color": "#0878a4",
- "theme_color": "#075f86",
+ "background_color": "#ffd02e",
+ "theme_color": "#ffd02e",
  "icons": [
   {
    "src": "icon-192.png",
