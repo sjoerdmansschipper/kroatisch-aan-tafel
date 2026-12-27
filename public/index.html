@@ -1,16 +1,17 @@
 <!DOCTYPE html>
 <html lang="nl"><head><meta charset="utf-8">
-<title>Hajde! Kroatisch leren</title>
+<title>Talenleren</title>
 <meta name="robots" content="noindex">
-<meta name="description" content="Leer Kroatisch met een verhaal in Split, op jouw niveau: luisteren, spreken en zelf zinnen maken.">
+<meta name="description" content="Leer Kroatisch of Frans met een verhaal, op jouw niveau: luisteren, spreken en zelf zinnen maken.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
-<meta name="apple-mobile-web-app-title" content="Hajde!"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Talenleren"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#ffd02e" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0d2434" media="(prefers-color-scheme: dark)">
 <link rel="stylesheet" href="fonts.css">
 <style>
 :root{color-scheme:light dark;--sun:#ffd02e;--top:light-dark(#ffd02e,#0d2434);--paper:light-dark(#fff,#12303f);--ink:light-dark(#12324a,#f3f8fb);--soft:light-dark(#4a6374,#aac4d3);--line:light-dark(#d3dee5,#2f5468);--tint:light-dark(#fff3c9,#1c4256);--red:#d13a24;--redd:#9c2816;--blue:#1667a8;--redt:light-dark(#b52c17,#ff9d8c);--ok:light-dark(#0b6b4a,#86e3bd);--okb:light-dark(#d8f3e6,#0d4a3a);--nob:light-dark(#fde2dd,#5a2a27);--foc:light-dark(#1667a8,#ffd02e)}
+[data-taal=fr]{--sun:#a9d6ff;--top:light-dark(#a9d6ff,#0d2434);--tint:light-dark(#e3f1ff,#1c4256)}
 *{box-sizing:border-box;min-width:0}html,body{height:100%}
 body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.5 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:Fredoka,"Nunito Sans",sans-serif;font-weight:600;line-height:1.12;margin:0;text-wrap:balance}h1{font-size:32px}h2{font-size:27px}h3{font-size:22px;margin-top:26px}
@@ -29,7 +30,7 @@ p{margin:0}button,input{font:inherit;color:inherit}button{cursor:pointer;touch-a
 #home{padding-bottom:calc(80px + env(safe-area-inset-bottom,0px))}
 .top{background:var(--top)}.top .w{display:flex;align-items:center;gap:12px;padding-block:8px;max-width:760px}
 .top b{font:600 26px Fredoka,sans-serif;flex:1}.top span{font-weight:600;font-size:15px}
-.top button{border:0;background:none;padding:0;border-radius:50%;width:48px;height:48px;display:grid;place-items:center}.fc{flex:none;border-radius:50%}.top .fc{outline:3px solid var(--ink)}
+.top button{border:0;background:none;padding:0;border-radius:50%;width:48px;height:48px;display:grid;place-items:center}.fc{flex:none;border-radius:50%}.top #tk{width:auto;border-radius:22px;height:44px;padding:0 16px;font-weight:700;border:2px solid var(--ink)}.top .fc{outline:3px solid var(--ink)}
 .sc{background:var(--top)}.sc svg{width:100%;max-width:560px;margin:auto;height:clamp(230px,40vw,320px)}
 .vd h1{font-size:34px}.vd>.vr{margin-top:8px}.hk{font-weight:700;color:var(--redt)}.vd .in{margin-top:14px}
 .pr{height:12px;border-radius:6px;background:var(--line);overflow:hidden;flex:1}.pr i{display:block;height:100%;border-radius:6px;background:var(--blue);transition:width .35s}.pr.gr{margin-top:16px}
@@ -80,11 +81,13 @@ summary{cursor:pointer;list-style:none}summary::-webkit-details-marker{display:n
 .av{display:flex;flex-wrap:wrap;gap:12px}.av .fc{opacity:.6}.av :checked+.fc{opacity:1;outline:4px solid var(--foc)}.av :focus-visible+.fc{outline:4px solid var(--red)}
 </style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><clipPath id="rond"><circle cx="60" cy="60" r="60"/></clipPath></svg>
-<div id="home" hidden><header class="top"><div class="w"><b>Hajde!</b><span id="stk"></span><button data-a="tab" data-v="ik" id="wie" aria-label="Jouw profiel en niveau"></button></div></header>
+<div id="home" hidden><header class="top"><div class="w"><b>Talenleren</b><button data-a="tab" data-v="talen" id="tk" aria-label="Kies een taal"></button><button data-a="tab" data-v="ik" id="wie" aria-label="Jouw profiel en niveau"></button></div></header>
 <main id="pg"></main>
 <nav aria-label="Onderdelen"><div id="nav"><button data-a="tab" data-v="home">Vandaag</button><button data-a="tab" data-v="boek">Verhaal</button><button data-a="tab" data-v="los">Oefenen</button></div></nav></div>
 <div id="les" hidden><div class="lh"><button class="x" data-a="quit" aria-label="Sluiten">×</button><div class="pr" role="progressbar" aria-label="Voortgang" aria-valuemin="0" aria-valuemax="100" id="pr"><i></i></div><span id="ph"></span></div><div id="body" tabindex="-1"></div><div id="ft" aria-live="polite"></div></div>
-<script src="data.js"></script>
+<script src="data-hr.js"></script>
+<script src="data-fr.js"></script>
+<script src="klank-fr.js"></script>
 <script src="app.js"></script>
 <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {}); try { navigator.storage?.persist?.(); } catch {}</script>
 </body></html>

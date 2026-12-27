@@ -3,6 +3,13 @@
    Invullen: [zin met _, goed, [fout, fout], Nederlands]
    Verhaal: s = [wie, Kroatisch, Nederlands], q = [vraag, [goed, fout, fout]]
    Gesprek: z = de ander, j = jij [goede zin, [andere keuzes]] */
+{
+const T = {
+  naam: 'Kroatisch', bn: 'Kroatisch', taal: 'hr', spraak: 'hr-HR', stad: 'Split', gids: 'ana', poes: 'Miko',
+  hallo: 'Bok! Ik ben Ana.', lof: ['Bravo!', 'Odlično!', 'Super!', 'Točno!'],
+  vorm: ['Umoran sam: ik ben moe', 'Umorna sam: ik ben moe'], tekens: 'čćšžđ',
+  klank: 'Kroatisch spreek je bijna precies uit zoals je het schrijft. De klemtoon ligt in de standaardtaal nooit op de laatste lettergreep.'
+};
 const WIE = {
   ana: { n: 'Ana', r: 'studente, haalt je op', skin: '#f0c19c', hair: '#5a2f1c', st: 'lang', shirt: '#e4452f' },
   marko: { n: 'Marko', r: 'haar broer, heeft een café', skin: '#e2aa80', hair: '#2b1d17', st: 'kort', baard: 1, shirt: '#1667a8' },
@@ -684,4 +691,7 @@ const SOUNDS = [
 ];
 // Getallen, voor als spraakherkenning cijfers teruggeeft.
 const GETAL = { 1: 'jedan', 2: 'dva', 3: 'tri', 4: 'četiri', 5: 'pet', 6: 'šest', 7: 'sedam', 8: 'osam', 9: 'devet', 10: 'deset', 20: 'dvadeset', 30: 'trideset' };
-if (typeof module !== 'undefined') module.exports = { CH, SOUNDS, WIE, DOELEN, GETAL };
+globalThis.TALEN = globalThis.TALEN || {};
+TALEN.hr = { T, WIE, DOELEN, CH, SOUNDS, GETAL };
+if (typeof module !== 'undefined') module.exports = TALEN.hr;
+}

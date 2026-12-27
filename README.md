@@ -1,8 +1,10 @@
-# Hajde! Kroatisch leren
+# Talenleren
 
-Web-app met een verhaal in Split. Gewone HTML, CSS en JavaScript, zonder bouwstap.
+Web-app om Kroatisch (verhaal in Split) en Frans (verhaal in Marseille) te leren. Gewone HTML, CSS en JavaScript, zonder bouwstap.
 
-- `public/data.js`: hoofdstukken, zinnen, uitleg, verhalen en gesprekken
+- `public/data-hr.js` en `public/data-fr.js`: hoofdstukken, zinnen, uitleg, verhalen en gesprekken per taal
+- `public/klank-fr.js`: hoe Franse zinnen klinken, in Nederlandse letters
+- `public/stem-hr.*` en `public/stem-fr.*`: reservestem voor toestellen zonder eigen stem in die taal
 - `public/app.js`: oefeningen, niveau, training, profiel en bewaarcode
 - `public/sw.js`: laat de app zonder internet werken. Verander bij elke aanpassing de versie in `V`, anders blijven telefoons de oude versie tonen.
 - `src/index.js`: bewaart voortgang op Cloudflare achter een zelfgekozen code

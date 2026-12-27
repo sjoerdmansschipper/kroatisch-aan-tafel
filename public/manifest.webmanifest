@@ -1,7 +1,7 @@
 {
- "name": "Hajde! Kroatisch leren",
- "short_name": "Hajde!",
- "description": "Leer Kroatisch met een verhaal in Split, op jouw niveau.",
+ "name": "Talenleren",
+ "short_name": "Talenleren",
+ "description": "Leer Kroatisch of Frans met een verhaal, op jouw niveau.",
  "lang": "nl",
  "id": "./",
  "start_url": "./",

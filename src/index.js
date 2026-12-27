@@ -17,6 +17,8 @@ export class Voortgang extends DurableObject {
     const d = await this.ctx.storage.get('d');
     if (!d) return { weg: 1 };
     if (d.rev !== rev) return { bots: 1, ...d };
+    // Een oude versie van de app kent maar één taal. Gooi de andere talen dan niet weg.
+    try { const oud = JSON.parse(d.v), nw = JSON.parse(v); if (oud.fr && !nw.fr) { nw.fr = oud.fr; v = JSON.stringify(nw); } } catch {}
     return this.schrijf(v, rev + 1);
   }
   async schrijf(v, rev) {
