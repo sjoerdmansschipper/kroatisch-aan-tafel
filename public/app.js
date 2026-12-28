@@ -151,9 +151,9 @@ const STILTE = 'data:audio/wav;base64,UklGRiwAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAA
 const ontgrendel = () => { if (vrijgegeven || url || !aud.paused) return; aud.src = STILTE; const n = beurt, p = aud.play(); p?.then(() => { vrijgegeven = true; if (n === beurt) aud.pause(); }, () => {}); };
 document.addEventListener('click', ontgrendel, true);
 const luid = x => { try { if (navigator.audioSession) navigator.audioSession.type = x; } catch {} };
-// Op een iPhone zwijgt de telefoonstem in de stille stand, zonder foutmelding. Daar is de stem van de app dus de standaard.
+// De stem van de app is de standaard: elke zin is vooraf gemaakt en gecontroleerd. Een telefoonstem kan zwijgen zonder foutmelding.
 const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || /Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
-const wilApp = () => { const k = LS.get('stem'); return k === 'app' || (IOS && k !== 'tel'); };
+const wilApp = () => LS.get('stem') !== 'tel';
 const eigen = () => wilApp() || stil || !voice; // de stem van de app in plaats van die van het toestel
 /* De stem: elke zin is een eigen geluidje. Ze zitten met 45 tegelijk in een pakje, ongeveer op volgorde van het verhaal.
    De kaart (spr) zegt in welk pakje een zin zit. Springen in één lang bestand ging op iPhones mis. */

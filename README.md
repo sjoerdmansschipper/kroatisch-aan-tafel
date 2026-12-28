@@ -10,3 +10,5 @@ Web-app om Kroatisch (verhaal in Split) en Frans (verhaal in Marseille) te leren
 - `src/index.js`: bewaart voortgang op Cloudflare achter een zelfgekozen code
 
 Lokaal draaien: `npm install` en dan `npm run dev`. Cloudflare zet elke push naar `main` online met `npx wrangler deploy`.
+
+De stemmen zijn gemaakt met Supertonic 3 van Supertone.
