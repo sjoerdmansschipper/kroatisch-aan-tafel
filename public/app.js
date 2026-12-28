@@ -151,13 +151,16 @@ const STILTE = 'data:audio/wav;base64,UklGRiwAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAA
 const ontgrendel = () => { if (vrijgegeven || url || !aud.paused) return; aud.src = STILTE; const n = beurt, p = aud.play(); p?.then(() => { vrijgegeven = true; if (n === beurt) aud.pause(); }, () => {}); };
 document.addEventListener('click', ontgrendel, true);
 const luid = x => { try { if (navigator.audioSession) navigator.audioSession.type = x; } catch {} };
-const eigen = () => LS.get('stem') === 'app' || stil || !voice; // de stem van de app in plaats van die van het toestel
-let laden = null;
+// Op een iPhone zwijgt de telefoonstem in de stille stand, zonder foutmelding. Daar is de stem van de app dus de standaard.
+const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || /Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
+const wilApp = () => { const k = LS.get('stem'); return k === 'app' || (IOS && k !== 'tel'); };
+const eigen = () => wilApp() || stil || !voice; // de stem van de app in plaats van die van het toestel
+let laden = null, direct = false;
 function loadSprite() {
   const t = taal; if (spr) return Promise.resolve(); if (laden?.t === t) return laden.p;
   const goed = r => { if (!r.ok) throw 0; return r; };
   const p = Promise.all([fetch(`stem-${t}.json`).then(goed).then(r => r.json()), fetch(`stem-${t}.mp3`).then(goed).then(r => r.blob())]).then(([j, m]) => {
-    if (t !== taal) return; if (url) URL.revokeObjectURL(url); aud.src = url = URL.createObjectURL(m); aud.load(); spr = j;
+    if (t !== taal) return; if (url) URL.revokeObjectURL(url); aud.src = url = direct ? `stem-${t}.mp3` : URL.createObjectURL(m); aud.load(); spr = j;
   }).catch(() => {}).finally(() => { if (laden?.p === p) laden = null; });
   laden = { t, p }; return p;
 }
@@ -179,8 +182,14 @@ async function clip(t, slow, cb) {
   if (aud.readyState < 1) await new Promise(r => { aud.addEventListener('loadedmetadata', r, { once: true }); setTimeout(r, 3000); });
   if (n !== beurt) return;
   const r = slow ? .65 : 1; aud.pause(); aud.currentTime = c[0]; aud.preservesPitch = true; aud.playbackRate = r;
-  try { await aud.play(); vrijgegeven = true; } catch { if (n === beurt) { roep('Tik op Luister om het te horen.'); door(); } return; }
+  const recht = () => {
+    if (direct) { clearTimeout(stopT); aud.pause(); roep('Je telefoon speelt het geluid niet af. Kijk bij Oefenen, Hulp bij geluid.'); return door(); }
+    direct = true; URL.revokeObjectURL(url); aud.src = url = `stem-${taal}.mp3`; aud.load(); beurt++; clip(t, slow, cb);
+  };
+  try { await aud.play(); vrijgegeven = true; } catch (e) { if (n === beurt && e.name === 'NotSupportedError') return recht(); if (n === beurt) { roep('Tik op Luister om het te horen.'); door(); } return; }
   if (n !== beurt) return;
+  // Loopt het fragment niet echt, dan proberen we het bestand rechtstreeks in plaats van uit het geheugen.
+  clearTimeout(wacht); wacht = setTimeout(() => { if (n === beurt && !aud.paused && aud.currentTime <= c[0] + .05) recht(); }, 1200);
   clearTimeout(stopT); stopT = setTimeout(() => { aud.pause(); cb?.(); }, (c[1] + .12) * 1000 / r);
 }
 function say(t, slow, cb) {
@@ -200,7 +209,9 @@ const twee = t => `<div class="au"><button class="ab" data-a="say" data-t="${esc
 
 /* ---------- spreken ---------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-let micOff = !SR, rec = null;
+// Andere browsers op een iPhone tonen de spraakherkenning soms wel, maar Apple laat hem daar niet werken.
+const ANDER = IOS && /CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|GSA\//.test(navigator.userAgent);
+let micOff = !SR || ANDER, rec = null;
 function grade(heard, targets) {
   let best = null;
   for (const h of heard) for (const t of targets) {
@@ -213,9 +224,10 @@ function grade(heard, targets) {
 }
 const WAAROM = {
   'not-allowed': 'De microfoon is geblokkeerd. Sta hem toe in de instellingen van je telefoon of browser.',
-  'service-not-allowed': 'Je telefoon staat spraakherkenning hier niet toe. Open de site in Safari of Chrome.',
+  'service-not-allowed': IOS ? 'Spraakherkenning werkt op een iPhone alleen in Safari, en alleen als Dicteren aanstaat.' : 'Je telefoon staat spraakherkenning hier niet toe. Open de site in Chrome.',
+  ander: 'Op een iPhone kan alleen Safari controleren wat je zegt. Hier kun je jezelf wel opnemen en terugluisteren.',
   'audio-capture': 'Ik kan geen microfoon vinden.',
-  'language-not-supported': 'Deze browser kent deze taal niet. Probeer Chrome.',
+  'language-not-supported': IOS ? 'Je iPhone kan deze taal niet verstaan.' : 'Deze browser kent deze taal niet. Probeer Chrome.',
   network: 'De spraakherkenning heeft internet nodig.'
 };
 // Oefenblok: microfoon als dat mag, anders toetsenborddictee of zelf vergelijken.
@@ -245,7 +257,7 @@ function speakBlock(box, k, done) {
     } catch { op = null; if (m.isConnected) m.textContent = WAAROM['not-allowed']; }
   };
   const self = why => {
-    box.innerHTML = `<div class="sk"><p class="c">${WAAROM[why] || 'De microfoon luistert hier niet mee.'} Zeg de zin hardop en vergelijk met de stem.</p>${kanOp ? '<div style="text-align:center"><button class="btn sm" data-s="op">Neem jezelf op</button></div>' : ''}<p class="c m"></p><div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><button class="btn sm" data-s="ok">Klonk goed</button><button class="btn sm bl" data-s="again">Nog eens horen</button></div><div class="o"></div>${SR ? '<button class="lnk" data-s="weer">Microfoon opnieuw proberen</button>' : ''}<details><summary style="min-height:44px;padding-top:10px;font-weight:600">Toch laten controleren</summary>${typed()}</details></div>`;
+    box.innerHTML = `<div class="sk"><p class="c">${WAAROM[why] || 'De microfoon luistert hier niet mee.'} Zeg de zin hardop en vergelijk met de stem.</p>${kanOp ? '<div style="text-align:center"><button class="btn sm" data-s="op">Neem jezelf op</button></div>' : ''}<p class="c m"></p><div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><button class="btn sm" data-s="ok">Klonk goed</button><button class="btn sm bl" data-s="again">Nog eens horen</button></div><div class="o"></div>${SR && !ANDER ? '<button class="lnk" data-s="weer">Microfoon opnieuw proberen</button>' : ''}<details><summary style="min-height:44px;padding-top:10px;font-weight:600">Toch laten controleren</summary>${typed()}</details></div>`;
   };
   const live = () => { box.innerHTML = `<div class="sk"><button class="mic" data-s="mic" aria-label="Spreek in">${IC.mic}</button><p class="c m">Tik en zeg de zin hardop</p><div class="o"></div><button class="lnk" data-s="self">Microfoon werkt niet</button></div>`; };
   const listen = () => {
@@ -267,7 +279,7 @@ function speakBlock(box, k, done) {
   };
   box.onclick = e => { const s = e.target.closest('[data-s]')?.dataset.s; if (s === 'mic') listen(); if (s === 'op') neemOp(); if (s === 'weer') { stopOp(); micOff = false; live(); } if (s === 'self') { try { rec?.abort(); } catch {} micOff = true; self(); } if (s === 'ok') { stopOp(); done(true, true); } if (s === 'again') { stopOp(); say(zin); } };
   box.onsubmit = e => { e.preventDefault(); const v = box.querySelector('#dict').value.trim(); if (v) verdict([v]); };
-  micOff ? self() : live();
+  micOff ? self(ANDER ? 'ander' : '') : live();
 }
 
 /* ---------- niveau ----------
@@ -592,10 +604,10 @@ function boek() {
   $('#pg').innerHTML = `<div class="w"><h1>Het verhaal</h1><p class="in">Je training loopt hier vanzelf doorheen. Wil je iets overslaan of opnieuw doen, tik dan op een hoofdstuk.</p><div class="fos">${volg().map((c, i) => { const h = CH[c], d = deel(c), knop = (a, t) => `<button class="lnk" data-a="${a}" data-c="${c}">${t}</button>`;
     return `<details class="fo hs" name="hs"><summary>${face(WIE[h.who], 52)}<span><b>${i + 1}. ${esc(h.t)}</b><small>${kent(c) ? 'Ken je al' : af(c) ? 'Klaar' : c === nu ? 'Hier ben je nu' : d ? 'Begonnen' : esc(h.d)}</small></span></summary><p class="in">${esc(h.in)}</p><div class="kn">${h.les.map((l, li) => `<button class="lnk" data-a="les" data-c="${c}" data-l="${li}">${esc(l.t)}</button>`).join('')}${kent(c) || !nieuwe(c).length ? knop('gram', 'Uitleg: ' + esc(h.g.t)) + knop('story', 'Verhaal: ' + esc(h.v.t)) + knop('dlg', 'Gesprek: ' + esc(h.dlg.t)) : ''}</div>${kent(c) || !nieuwe(c).length ? '' : '<p class="in">De uitleg, het verhaal en het gesprek komen vrij als je alle zinnen hebt geleerd.</p>'}${kent(c) || af(c) ? '' : `<button class="btn sm" data-a="toets" data-c="${c}">Ken ik al: doe de toets</button>`}</details>`; }).join('')}</div></div>`;
 }
-const stemknop = () => LS.get('stem') === 'app' ? 'Gebruik de stem van mijn telefoon' : 'Gebruik de stem van de app';
+const stemknop = () => wilApp() ? 'Gebruik de stem van mijn telefoon' : 'Gebruik de stem van de app';
 function los() {
   const r = (k, t, s) => `<li><div><b>${t}</b><small>${s}</small></div><button class="btn sm" data-a="los" data-k="${k}">Start</button></li>`;
-  $('#pg').innerHTML = `<div class="w"><h1>Extra oefenen</h1><p class="in">Alles hieronder zit al in je training. Dit is voor als je één ding wilt oefenen.</p><ul class="li">${r('spreek', 'Spreken', 'Twaalf zinnen hardop')}${r('luister', 'Luisteren', 'Zinnen en een kort verhaal')}${r('zwak', 'Lastige zinnen', 'Wat bij jou nog niet vastzit')}${r('invul', 'Invullen', 'Het juiste woord in de zin')}</ul><div class="fos">${fold('Klanken', 'Letters die anders klinken dan in het Nederlands', `<p class="in">${T.klank}</p><ul class="li">${SOUNDS.map(x => `<li>${spk(x[2])}<div><b lang="${T.taal}">${esc(x[0])}</b> ${esc(x[1])}<small><span lang="${T.taal}">${esc(x[2])}</span> = ${esc(x[3])}</small></div></li>`).join('')}</ul>`)}${fold('Alle zinnen', ALL.length + ' zinnen en woorden om in te zoeken', '<input class="fld" id="q" autocomplete="off" aria-label="Zoek een zin" placeholder="Zoek in het Nederlands of ' + T.naam + '"><ul class="li" id="ql"></ul>')}${fold('Hulp bij geluid', 'Wat je doet als je niets hoort', `<ul class="uit"><li>Zet het volume omhoog terwijl er een zin speelt.</li><li>Zet de stille stand van je telefoon uit.</li><li>Kijk of het geluid niet naar oortjes of een speaker gaat.</li></ul><p class="in">Hoor je dan nog niets? Kies de andere stem.</p><p><button class="btn sm" data-a="stem">${stemknop()}</button></p>`)}${fold('Hulp bij de microfoon', 'Wat je doet als hij niet meeluistert', '<p class="in">Geef toestemming als de app om je microfoon vraagt. De spraakherkenning van je telefoon of browser verwerkt dan je stem, meestal met internet. Werkt het niet vanaf je beginscherm? Open de app dan in Safari of Chrome, of dicteer met een ' + T.bn + ' toetsenbord.</p>')}${fold('Zo werkt deze cursus', 'Waarom je training zo is opgebouwd', `<ul class="uit"><li><b>Zelf ophalen.</b> Je moet een zin vaak zelf bedenken in plaats van alleen teruglezen. Dat onthoudt beter.</li><li><b>Met tussenpozen.</b> Een zin komt terug na 1, 3, 7, 16 en 35 dagen. Vergeet je hem, dan komt hij eerder.</li><li><b>Vier soorten oefening.</b> Verhalen begrijpen, zelf iets zeggen, bewust regels leren en vlot worden in wat je al kent.</li><li><b>Eerst apart, dan door elkaar.</b> Een nieuwe regel oefen je kort achter elkaar en daarna gemengd met oude.</li><li><b>Jouw tempo.</b> Gaat het goed, dan krijg je sneller nieuwe stof en moeilijkere vragen.</li></ul><p class="in">Gebaseerd op onderzoek van Karpicke en Roediger (2008), Kim en Webb (2022), Nation (2007) en Suzuki en collega’s naar gemengd oefenen.</p>`)}</div></div>`; find();
+  $('#pg').innerHTML = `<div class="w"><h1>Extra oefenen</h1><p class="in">Alles hieronder zit al in je training. Dit is voor als je één ding wilt oefenen.</p><ul class="li">${r('spreek', 'Spreken', 'Twaalf zinnen hardop')}${r('luister', 'Luisteren', 'Zinnen en een kort verhaal')}${r('zwak', 'Lastige zinnen', 'Wat bij jou nog niet vastzit')}${r('invul', 'Invullen', 'Het juiste woord in de zin')}</ul><div class="fos">${fold('Klanken', 'Letters die anders klinken dan in het Nederlands', `<p class="in">${T.klank}</p><ul class="li">${SOUNDS.map(x => `<li>${spk(x[2])}<div><b lang="${T.taal}">${esc(x[0])}</b> ${esc(x[1])}<small><span lang="${T.taal}">${esc(x[2])}</span> = ${esc(x[3])}</small></div></li>`).join('')}</ul>`)}${fold('Alle zinnen', ALL.length + ' zinnen en woorden om in te zoeken', '<input class="fld" id="q" autocomplete="off" aria-label="Zoek een zin" placeholder="Zoek in het Nederlands of ' + T.naam + '"><ul class="li" id="ql"></ul>')}${fold('Hulp bij geluid', 'Wat je doet als je niets hoort', `<ul class="uit"><li>Zet het volume omhoog terwijl er een zin speelt.</li><li>Zet de stille stand van je telefoon uit.</li><li>Kijk of het geluid niet naar oortjes of een speaker gaat.</li></ul><p><button class="btn sm" data-a="proef">Test het geluid</button></p><p class="in" id="proef"></p><p class="in">Hoor je dan nog niets? Kies de andere stem.</p><p><button class="btn sm" data-a="stem">${stemknop()}</button></p>`)}${fold('Hulp bij de microfoon', 'Wat je doet als hij niet meeluistert', '<p class="in">Geef toestemming als de app om je microfoon vraagt. De spraakherkenning van je telefoon of browser verwerkt dan je stem, meestal met internet. Werkt het niet vanaf je beginscherm? Open de site dan op een iPhone in Safari en op Android in Chrome, of dicteer met een ' + T.bn + ' toetsenbord.</p>')}${fold('Zo werkt deze cursus', 'Waarom je training zo is opgebouwd', `<ul class="uit"><li><b>Zelf ophalen.</b> Je moet een zin vaak zelf bedenken in plaats van alleen teruglezen. Dat onthoudt beter.</li><li><b>Met tussenpozen.</b> Een zin komt terug na 1, 3, 7, 16 en 35 dagen. Vergeet je hem, dan komt hij eerder.</li><li><b>Vier soorten oefening.</b> Verhalen begrijpen, zelf iets zeggen, bewust regels leren en vlot worden in wat je al kent.</li><li><b>Eerst apart, dan door elkaar.</b> Een nieuwe regel oefen je kort achter elkaar en daarna gemengd met oude.</li><li><b>Jouw tempo.</b> Gaat het goed, dan krijg je sneller nieuwe stof en moeilijkere vragen.</li></ul><p class="in">Gebaseerd op onderzoek van Karpicke en Roediger (2008), Kim en Webb (2022), Nation (2007) en Suzuki en collega’s naar gemengd oefenen.</p>`)}</div></div>`; find();
 }
 function ik() {
   const v = niv(), t = trap(v), a = seen(), klaar = [...CH.keys()].filter(c => af(c) || kent(c));
@@ -621,7 +633,10 @@ document.addEventListener('click', async e => {
   if (a === 'dlg') start('los', 'Gesprek', [...voorGesprek(gesprek(c)), ...gesprek(c)]);
   if (a === 'toets') toets(c);
   if (a === 'los') { if (seen().length < 8 || b.dataset.k === 'invul' && !CH.some(h => S.done[h.id + ':g'])) prog(); else LOS[b.dataset.k](); }
-  if (a === 'stem') { LS.get('stem') === 'app' ? LS.del('stem') : LS.set('stem', 'app'); stil = false; b.textContent = stemknop(); say(ALL[0]); }
+  if (a === 'proef') {
+    const u = $('#proef'); u.textContent = 'Bezig…'; say(ALL[0], 0, () => { if (u.isConnected) u.textContent = `Als je niets hoorde, stuur dan een schermfoto hiervan: ${eigen() ? 'appstem' : 'telefoonstem'}, ${aud.error ? 'fout ' + aud.error.code : 'geen fout'}, stand ${aud.readyState}, tijd ${aud.currentTime.toFixed(1)}, ${direct ? 'bestand' : 'geheugen'}.`; });
+  }
+  if (a === 'stem') { LS.set('stem', wilApp() ? 'tel' : 'app'); stil = false; b.textContent = stemknop(); say(ALL[0]); }
   if (a === 'home') { hush(); tab = 'home'; home(); scrollTo(0, 0); }
   if (a === 'quit') { hush(); try { rec?.abort(); } catch {} rec = null; if (ses?.pts) { S.days[day()] = (S.days[day()] || 0) + ses.pts; } ses = null; saveSes(); save(); bewaar(); if (!S.ob) stap = stappen().length - 1; home(); }
   if (a === 'next') { if (!locked && s.t === 'build') checkBuild(); else if (!locked && (s.t === 'type' || s.t === 'dict')) checkType(); else next(); }
