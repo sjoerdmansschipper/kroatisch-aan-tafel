@@ -89,7 +89,7 @@ const profiel = () => { S.st = Date.now(); bij(); for (const t in L) if (t !== t
 laad(L[LS.get('taal')] ? LS.get('taal') : 'hr'); S = AL[taal];
 const sesKey = () => taal === 'hr' ? 'hr2-ses' : taal + '-ses';
 const saveSes = () => ses ? LS.set(sesKey(), { ...ses, at: Date.now() }) : LS.del(sesKey());
-function zet(t) { bij(); hush(); laad(t); S = AL[t]; LS.set('taal', t); ses = null; stap = 0; tab = 'home'; voice = null; spr = null; pickVoice(); if (!voice) loadSprite(); }
+function zet(t) { bij(); hush(); laad(t); S = AL[t]; LS.set('taal', t); ses = null; stap = 0; tab = 'home'; voice = null; spr = null; stil = false; pickVoice(); if (eigen()) loadSprite(); }
 // Online staat alles in één pakket: Kroatisch bovenaan (zoals in de eerste versie) en andere talen ernaast.
 const pak = () => { bij(); const { hr, ...rest } = AL; return JSON.stringify({ ...hr, ...rest }); };
 const uitpak = v => { const x = JSON.parse(v), o = {}; for (const t in L) { try { o[t] = clean(t === 'hr' ? x : x[t], t); } catch { o[t] = fresh(); } } return o; };
@@ -138,28 +138,62 @@ const PR = [['dž', 'dzj'], ['š', 'sj'], ['č', 'tsj'], ['ć', 'tsj'], ['ž', '
 const klank = s => taal !== 'hr' ? K[s] || '' : norm(s).replace(/dž|[šžčćđchui]/g, m => PR.find(p => p[0] === m)[1]);
 
 /* ---------- stem ---------- */
-let voice = null, spr = null, aud = null, stopT;
+let voice = null, spr = null, stopT;
 const pickVoice = () => { try {
   const v = speechSynthesis.getVoices().filter(x => x.lang.replace('_', '-').toLowerCase().split('-')[0] === T.taal);
   const punt = x => (x.lang.replace('_', '-') === T.spraak ? 4 : 0) + (/enhanced|premium|natural|google|siri/i.test(x.name) ? 2 : 0) - (/eddy|flo\b|grandma|grandpa|reed|rocko|sandy|shelley|jacques/i.test(x.name) ? 6 : 0);
   voice = v.sort((a, b) => punt(b) - punt(a))[0] || null;
 } catch {} };
 if (window.speechSynthesis) { pickVoice(); speechSynthesis.addEventListener?.('voiceschanged', pickVoice); }
-async function loadSprite() { const t = taal; if (spr) return; try { const [j, m] = await Promise.all([fetch(`stem-${t}.json`).then(r => r.json()), fetch(`stem-${t}.mp3`).then(r => r.blob())]); if (t !== taal || spr) return; if (aud?.src) URL.revokeObjectURL(aud.src); aud = new Audio(URL.createObjectURL(m)); aud.preload = 'auto'; spr = j; } catch {} }
-setTimeout(() => { pickVoice(); if (!voice) loadSprite(); }, 1200);
+/* Eén speler voor de reservestem. Telefoons laten geluid pas toe nadat hij bij een tik is gestart, dus dat doen we stil bij de eerste tik. */
+const aud = new Audio(); aud.preload = 'auto'; let url = '', vrijgegeven = false, stil = false, beurt = 0, wacht, spreekT, gekapt = 0;
+const STILTE = 'data:audio/wav;base64,UklGRiwAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQgAAACAgICAgICAgA==';
+const ontgrendel = () => { if (vrijgegeven || url || !aud.paused) return; aud.src = STILTE; const n = beurt, p = aud.play(); p?.then(() => { vrijgegeven = true; if (n === beurt) aud.pause(); }, () => {}); };
+document.addEventListener('click', ontgrendel, true);
+const luid = x => { try { if (navigator.audioSession) navigator.audioSession.type = x; } catch {} };
+const eigen = () => LS.get('stem') === 'app' || stil || !voice; // de stem van de app in plaats van die van het toestel
+let laden = null;
+function loadSprite() {
+  const t = taal; if (spr) return Promise.resolve(); if (laden?.t === t) return laden.p;
+  const goed = r => { if (!r.ok) throw 0; return r; };
+  const p = Promise.all([fetch(`stem-${t}.json`).then(goed).then(r => r.json()), fetch(`stem-${t}.mp3`).then(goed).then(r => r.blob())]).then(([j, m]) => {
+    if (t !== taal) return; if (url) URL.revokeObjectURL(url); aud.src = url = URL.createObjectURL(m); aud.load(); spr = j;
+  }).catch(() => {}).finally(() => { if (laden?.p === p) laden = null; });
+  laden = { t, p }; return p;
+}
+setTimeout(() => { pickVoice(); if (eigen()) loadSprite(); }, 1200);
+const LAADT = 'De stem wordt geladen…';
 let klaarT;
-function hush() { say.u && (say.u.onend = null); clearTimeout(klaarT); try { speechSynthesis.cancel(); } catch {} if (aud) aud.pause(); clearTimeout(stopT); }
+function hush() {
+  beurt++; say.u && (say.u.onend = say.u.onerror = say.u.onstart = null); clearTimeout(klaarT); clearTimeout(wacht); clearTimeout(spreekT); clearTimeout(stopT);
+  try { if (speechSynthesis.speaking || speechSynthesis.pending) { speechSynthesis.cancel(); gekapt = Date.now(); } } catch {}
+  aud.pause();
+}
+let meldT;
+function roep(x) { const m = $('#geluid'); m.textContent = x; m.hidden = !x; clearTimeout(meldT); if (x) meldT = setTimeout(() => roep(''), 6000); }
 async function clip(t, slow, cb) {
-  await loadSprite(); const c = spr && spr[t]; if (!c) { if (cb) klaarT = setTimeout(cb, 1500); return; }
+  const n = beurt; if (!spr) { const w = setTimeout(() => n === beurt && roep(LAADT), 500); await loadSprite(); clearTimeout(w); if ($('#geluid').textContent === LAADT) roep(''); }
+  if (n !== beurt) return;
+  const c = spr && spr[t], door = () => { if (cb) klaarT = setTimeout(cb, 1500); };
+  if (!c) { if (!spr) roep('De stem kon niet laden. Heb je internet?'); return door(); }
+  if (aud.readyState < 1) await new Promise(r => { aud.addEventListener('loadedmetadata', r, { once: true }); setTimeout(r, 3000); });
+  if (n !== beurt) return;
   const r = slow ? .65 : 1; aud.pause(); aud.currentTime = c[0]; aud.preservesPitch = true; aud.playbackRate = r;
-  try { await aud.play(); clearTimeout(stopT); stopT = setTimeout(() => { aud.pause(); cb?.(); }, (c[1] + .12) * 1000 / r); } catch {}
+  try { await aud.play(); vrijgegeven = true; } catch { if (n === beurt) { roep('Tik op Luister om het te horen.'); door(); } return; }
+  if (n !== beurt) return;
+  clearTimeout(stopT); stopT = setTimeout(() => { aud.pause(); cb?.(); }, (c[1] + .12) * 1000 / r);
 }
 function say(t, slow, cb) {
-  hush(); if (!voice) pickVoice(); if (!voice) return clip(t, slow, cb);
-  const u = new SpeechSynthesisUtterance(t.replace(/…/g, '')); u.voice = voice; u.lang = T.spraak; u.rate = slow ? .55 : .9;
-  u.onerror = e => { if (!/interrupt|cancel/.test(e.error)) clip(t, slow, cb); };
-  if (cb) u.onend = () => cb();
-  say.u = u; speechSynthesis.speak(u);
+  hush(); luid('playback'); if (!voice) pickVoice(); if (eigen()) return clip(t, slow, cb);
+  const n = beurt, u = new SpeechSynthesisUtterance(t.replace(/…/g, '')); u.voice = voice; u.lang = T.spraak; u.rate = slow ? .55 : .9;
+  // Sommige telefoons noemen een stem die niets zegt. Begint hij niet, dan neemt de stem van de app het over.
+  const over = () => { if (n !== beurt) return; stil = true; hush(); clip(t, slow, cb); };
+  u.onstart = () => clearTimeout(wacht);
+  u.onerror = e => { if (!/interrupt|cancel/.test(e.error)) over(); };
+  u.onend = () => { clearTimeout(wacht); cb?.(); };
+  say.u = u; const ga = () => { try { speechSynthesis.resume(); speechSynthesis.speak(u); } catch { return over(); } wacht = setTimeout(over, 2000); };
+  // Vlak na het afbreken van een zin slaat Chrome op Android de volgende soms over.
+  if (Date.now() - gekapt < 100) spreekT = setTimeout(ga, 100); else ga();
 }
 const spk = (t, cls = 'sp') => `<button class="${cls}" data-a="say" data-t="${esc(t)}" aria-label="Luister: ${esc(t)}">${IC.snd}</button>`;
 const twee = t => `<div class="au"><button class="ab" data-a="say" data-t="${esc(t)}">${IC.snd}Luister</button><button class="ab" data-a="say" data-slow="1" data-t="${esc(t)}">Langzaam</button></div>`;
@@ -177,9 +211,16 @@ function grade(heard, targets) {
   }
   return best;
 }
+const WAAROM = {
+  'not-allowed': 'De microfoon is geblokkeerd. Sta hem toe in de instellingen van je telefoon of browser.',
+  'service-not-allowed': 'Je telefoon staat spraakherkenning hier niet toe. Open de site in Safari of Chrome.',
+  'audio-capture': 'Ik kan geen microfoon vinden.',
+  'language-not-supported': 'Deze browser kent deze taal niet. Probeer Chrome.',
+  network: 'De spraakherkenning heeft internet nodig.'
+};
 // Oefenblok: microfoon als dat mag, anders toetsenborddictee of zelf vergelijken.
 function speakBlock(box, k, done) {
-  const T = H(k), targets = A(k); let tries = 0;
+  const zin = H(k), targets = A(k); let tries = 0, op = null, eigenUrl = '';
   const show = b => `<p class="wd">${b.tw.map((w, i) => `<span class="${b.hit[i] ? 'g' : 'b'}">${esc(w)}</span>`).join(' ')}</p>`;
   const verdict = heard => {
     const b = grade(heard, targets); tries++; const o = box.querySelector('.o');
@@ -188,28 +229,43 @@ function speakBlock(box, k, done) {
     if (good) done(true); else if (tries > 2) done(false);
   };
   const typed = () => `<form class="sk" data-f="dict"><label for="dict">Laat je toetsenbord meeluisteren: tik in het vak, kies op je toetsenbord ${T.naam} en tik op het microfoontje.</label><input class="fld" id="dict" lang="${T.taal}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="btn sm">Controleer wat ik zei</button></form>`;
-  const self = () => {
-    box.innerHTML = `<div class="sk"><p class="c">De microfoon luistert hier niet mee. Zeg de zin hardop en vergelijk met de stem.</p><div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><button class="btn sm" data-s="ok">Klonk goed</button><button class="btn sm bl" data-s="again">Nog eens horen</button></div><div class="o"></div><details><summary style="min-height:44px;padding-top:10px;font-weight:600">Toch laten controleren</summary>${typed()}</details></div>`;
+  // Zonder spraakherkenning kun je jezelf vaak nog wel opnemen en terugluisteren.
+  const kanOp = !!(window.MediaRecorder && navigator.mediaDevices?.getUserMedia);
+  const stopOp = () => { try { if (op?.state === 'recording') op.stop(); } catch {} };
+  const neemOp = async () => {
+    if (op) return stopOp();
+    hush(); luid('auto'); const kn = box.querySelector('[data-s=op]'), m = box.querySelector('.m');
+    try {
+      const st = await navigator.mediaDevices.getUserMedia({ audio: true }), stuk = [], x = op = new MediaRecorder(st);
+      const t = setTimeout(stopOp, 8000);
+      x.ondataavailable = e => e.data.size && stuk.push(e.data);
+      x.onstop = () => { clearTimeout(t); op = null; st.getTracks().forEach(q => q.stop()); luid('playback'); if (!kn.isConnected) return; kn.textContent = 'Opnieuw opnemen'; if (eigenUrl) URL.revokeObjectURL(eigenUrl); eigenUrl = URL.createObjectURL(new Blob(stuk, { type: x.mimeType })); m.innerHTML = 'Luister terug en vergelijk met het voorbeeld.<br><audio controls style="width:100%;margin-top:10px"></audio>'; const au = m.querySelector('audio'); au.src = eigenUrl; au.play().catch(() => {}); };
+      if (!kn.isConnected) { clearTimeout(t); st.getTracks().forEach(q => q.stop()); op = null; return; }
+      x.start(); kn.textContent = 'Stop opname'; m.textContent = 'Ik neem op…';
+    } catch { op = null; if (m.isConnected) m.textContent = WAAROM['not-allowed']; }
+  };
+  const self = why => {
+    box.innerHTML = `<div class="sk"><p class="c">${WAAROM[why] || 'De microfoon luistert hier niet mee.'} Zeg de zin hardop en vergelijk met de stem.</p>${kanOp ? '<div style="text-align:center"><button class="btn sm" data-s="op">Neem jezelf op</button></div>' : ''}<p class="c m"></p><div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><button class="btn sm" data-s="ok">Klonk goed</button><button class="btn sm bl" data-s="again">Nog eens horen</button></div><div class="o"></div>${SR ? '<button class="lnk" data-s="weer">Microfoon opnieuw proberen</button>' : ''}<details><summary style="min-height:44px;padding-top:10px;font-weight:600">Toch laten controleren</summary>${typed()}</details></div>`;
   };
   const live = () => { box.innerHTML = `<div class="sk"><button class="mic" data-s="mic" aria-label="Spreek in">${IC.mic}</button><p class="c m">Tik en zeg de zin hardop</p><div class="o"></div><button class="lnk" data-s="self">Microfoon werkt niet</button></div>`; };
   const listen = () => {
     if (rec) { try { rec.stop(); } catch {} return; }
     hush(); const b = box.querySelector('.mic'), m = box.querySelector('.m'); let fin = false, err = '', last = '';
-    const r = rec = new SR(); r.lang = T.spraak; r.interimResults = true; r.maxAlternatives = 5;
+    luid('auto'); const r = rec = new SR(); r.lang = T.spraak; r.interimResults = true; r.maxAlternatives = 5;
     const end = () => { if (rec === r) rec = null; clearTimeout(to); if (!b.isConnected) return; b.classList.remove('on'); m.textContent = 'Tik om het nog eens te zeggen'; };
     const to = setTimeout(() => { try { r.stop(); } catch {} }, 9000);
     r.onresult = e => { const x = e.results[e.results.length - 1]; last = [...e.results].map(q => q[0].transcript).join(' '); if (!b.isConnected) return; m.textContent = last; if (x.isFinal && !fin) { fin = true; verdict([last, ...[...x].map(a => a.transcript)]); } };
     r.onerror = e => { err = e.error; };
     r.onend = () => {
       end(); if (!b.isConnected || fin) return;
-      if (/not-allowed|service-not-allowed|audio-capture|language-not-supported|network/.test(err)) { micOff = true; self(); }
+      if (/not-allowed|service-not-allowed|audio-capture|language-not-supported|network/.test(err)) { micOff = true; self(err); }
       else if (last) { fin = true; verdict([last]); }
       else m.textContent = 'Ik hoorde niets. Tik en probeer het nog eens.';
     };
     b.classList.add('on'); m.textContent = 'Ik luister…';
     try { r.start(); } catch { end(); micOff = true; self(); }
   };
-  box.onclick = e => { const s = e.target.closest('[data-s]')?.dataset.s; if (s === 'mic') listen(); if (s === 'self') { try { rec?.abort(); } catch {} micOff = true; self(); } if (s === 'ok') done(true, true); if (s === 'again') say(T); };
+  box.onclick = e => { const s = e.target.closest('[data-s]')?.dataset.s; if (s === 'mic') listen(); if (s === 'op') neemOp(); if (s === 'weer') { stopOp(); micOff = false; live(); } if (s === 'self') { try { rec?.abort(); } catch {} micOff = true; self(); } if (s === 'ok') { stopOp(); done(true, true); } if (s === 'again') { stopOp(); say(zin); } };
   box.onsubmit = e => { e.preventDefault(); const v = box.querySelector('#dict').value.trim(); if (v) verdict([v]); };
   micOff ? self() : live();
 }
@@ -338,7 +394,7 @@ function pick() {
     return put(n > (L > 50 ? 6 : 4) || weak('spreek', 'maak') ? 'speak' : 'type', k);
   }
   if (ses.sp < ses.spT) { const k = shuf(ks).filter(k => !spoken.includes(k) && geleerd(k)).sort((a, b) => (words(b).length > 1) - (words(a).length > 1))[0]; if (k) return put('speak', k); }
-  if (ses.id === 'prog' && ses.steps.filter(s => s.t === 'listen' || s.t === 'dict').length < 2) return put('listen', shuf(ks.filter(k => k !== last?.k))[0] || ks[0]);
+  if (ses.id === 'prog' && !doof() && ses.steps.filter(s => s.t === 'listen' || s.t === 'dict').length < 2) return put('listen', shuf(ks.filter(k => k !== last?.k))[0] || ks[0]);
   return null;
 }
 const part = () => { const v = Object.values(ses.q); return Math.min(1, v.reduce((n, x) => n + Math.min(1, x.r / (x.g + 1)), 0) / v.length); };
@@ -360,7 +416,7 @@ const start = (id, name, steps) => { ses = { id, name, steps, i: 0, ok: 0, bad: 
 const voorraad = seen;
 const LOS = {
   spreek: () => start('los', 'Spreken', zwak(voorraad()).sort((a, b) => (words(b).length > 1) - (words(a).length > 1)).slice(0, 12).map(k => mk('speak', k))),
-  luister: () => { const vh = [...CH.keys()].filter(c => S.done[CH[c].id + ':v']); start('los', 'Luisteren', [...zwak(voorraad()).slice(0, 10).map((k, i) => mk(i % 3 === 2 && niv() > 20 && words(k).length < 6 ? 'dict' : 'listen', k)), ...(vh.length ? story(shuf(vh)[0], 1) : [])]); },
+  luister: () => { LS.del('doof'); const vh = [...CH.keys()].filter(c => S.done[CH[c].id + ':v']); start('los', 'Luisteren', [...zwak(voorraad()).slice(0, 10).map((k, i) => mk(i % 3 === 2 && niv() > 20 && words(k).length < 6 ? 'dict' : 'listen', k)), ...(vh.length ? story(shuf(vh)[0], 1) : [])]); },
   zwak: () => adapt('los', 'Lastige zinnen', zwak(voorraad()).slice(0, 10)),
   invul: () => { const g = [...CH.keys()].filter(c => S.done[CH[c].id + ':g']); start('los', 'Invullen', shuf((g.length ? g : [CORE[0]]).flatMap(c => CH[c].c.map((_, i) => cloze(c, i)))).slice(0, 12)); }
 };
@@ -416,7 +472,13 @@ function testEnd() {
 const bars = () => { const x = sk(); return `<div class="lv">${Object.keys(SKN).map(k => { const o = k === 'spreek' && !x.m; return `<div><span>${SKN[k]}</span><div class="pr"><i style="width:${o ? 0 : Math.max(4, x[k])}%"></i></div><b>${o ? 'nog open' : nvn(x[k])}</b></div>`; }).join('')}</div>`; };
 
 /* De opfrisvragen staan al klaar voordat je iets hebt geleerd. Daarom kijken we hier, vlak voor het tonen, of alle keuzes bekend zijn. */
+// 'Ik kan nu niet luisteren' geldt een uur voor alle vragen. Daarna komen de luistervragen vanzelf terug.
+const doof = () => { const t = LS.get('doof') || 0; return t > Date.now() && t < Date.now() + 36e5 + 1; };
 function net(s) {
+  if (doof()) {
+    if (s.t === 'listen' || s.t === 'dict') { const t = s.t === 'dict' ? 'type' : 'mc'; delete s.o; Object.assign(s, mk(t, s.k)); saveSes(); }
+    if (s.t === 'story') delete s.r;
+  }
   if (s.t !== 'mcr' || ses.id === 'test' || ses.vast || s.o.every(geleerd)) return;
   const o = near(s.k, 3, 1).filter(geleerd);
   if (o.length) s.o = shuf([s.k, ...o]); else { delete s.o; Object.assign(s, mk(words(s.k).length > 1 ? 'build' : 'type', s.k)); }
@@ -445,7 +507,7 @@ function render() {
   if (s.t === 'gram') { const g = CH[s.c].g; put(`<h2>${esc(g.t)}</h2><p class="vr">${esc(g.u)}</p><ul class="li">${g.vb.map(v => `<li>${spk(F(v[0]))}<div><b lang="${T.taal}">${esc(F(v[0]))}</b><small>${esc(v[1])}</small></div></li>`).join('')}</ul>${g.w ? `<h3>Woorden die je hierbij nodig hebt</h3><ul class="li">${g.w.map(v => `<li>${spk(v[0])}<div><b lang="${T.taal}">${esc(v[0])}</b><small>${esc(v[1])}</small></div></li>`).join('')}</ul>` : ''}`); foot('', '', 'Oefenen'); }
   if (s.t === 'cloze') { const x = CH[s.c].c[s.i]; put(`<h2>Welk woord past?</h2><div class="big"><p class="hr" lang="${T.taal}" id="gat">${esc(x[0]).replace('_', '<span class="gat">&nbsp;</span>')}</p><p class="nl">${esc(x[3])}</p></div>${opts(w => w)}`); foot('', '', ''); }
   if (s.t === 'story') { const v = CH[s.c].v; put(`<h2>${esc(v.t)}</h2><p class="vr">${s.r ? 'Dit verhaal ken je. Probeer het nu zonder tekst te volgen.' : 'Luister en lees mee. De vertaling staat eronder.'}</p><div class="au dn"><button class="btn sm" data-a="speel">${IC.snd}Speel af</button><button class="lnk" data-a="toon" data-w="hr"${s.r ? '' : ' hidden'}>Toon tekst</button><button class="lnk" data-a="toon" data-w="nl">Vertaling aan of uit</button></div><div class="ch ${s.r ? 'geen nonl' : ''}" id="vh">${v.s.map((x, i) => bub(x[0], F(x[1]), F(x[2]), i)).join('')}</div>`); foot('', '', 'Naar de vragen'); if (ses.i) speel(); }
-  if (s.t === 'sq') { const v = CH[s.c].v; put(`<h2>${esc(v.q[s.i][0])}</h2><button class="btn sm l" data-a="speel">${IC.snd}Luister nog eens</button>${opts(w => w)}`); foot('', '', ''); }
+  if (s.t === 'sq') { const v = CH[s.c].v; put(`<h2>${esc(v.q[s.i][0])}</h2><button class="btn sm l" data-a="speel">${IC.snd}Luister nog eens</button>${opts(w => w)}<details><summary style="min-height:44px;padding-top:10px;font-weight:600;text-decoration:underline">Lees het verhaal nog eens</summary>${v.s.map(z => `<p lang="${T.taal}">${esc(F(z[1]))}</p>`).join('')}</details>`); foot('', '', ''); }
   if (s.t === 'dlg') { if (s.k) { const o = s.o.filter(k => k === s.k || geleerd(k)); s.o = o.length > 1 ? o : shuf([s.k, ...near(s.k, 2, 1)]); } chat(s); }
 }
 const bub = (w, hr, nl, i) => `<div class="bb" data-n="${i}">${face(WIE[w], 44)}<div><b lang="${T.taal}">${esc(hr)}</b><span>${esc(nl)}</span></div>${spk(hr)}</div>`;
@@ -523,16 +585,17 @@ function talen() {
 }
 function vandaag() {
   const p = plan(), c = p.c, ch = CH[c ?? CORE[6]], o = volg(), w = [p.wm.length + p.ctrl.length ? 'opwarmen' : '', p.nw ? p.nw + ' nieuwe ' + (p.nw === 1 ? 'zin' : 'zinnen') : 'herhalen', ...p.wat, 'spreken'].filter(Boolean);
-  $('#pg').innerHTML = `<div class="sc">${scene(ch.bg, ch.who)}</div><div class="w vd"><p class="hk">${c === undefined ? 'Het verhaal is uit' : 'Hoofdstuk ' + (o.indexOf(c) + 1) + ' van ' + CH.length}</p><h1>${c === undefined ? 'Blijf oefenen' : esc(ch.t)}</h1><p class="vr">${c === undefined ? 'Je hebt alle hoofdstukken gehad. De training herhaalt wat je dreigt te vergeten.' : esc(ch.in)}</p>${c === undefined ? '' : `<div class="pr gr"><i style="width:${deel(c) * 100}%"></i></div>`}<button class="btn gr" data-a="prog">Start de training</button><p class="in">Vandaag: ${w.slice(0, -1).join(', ')} en ${w.at(-1)}.</p></div>`;
+  $('#pg').innerHTML = `<div class="sc">${scene(ch.bg, ch.who)}</div><div class="w vd"><p class="hk">${c === undefined ? 'Het verhaal is uit' : 'Hoofdstuk ' + (o.indexOf(c) + 1) + ' van ' + CH.length}</p><h1>${c === undefined ? 'Blijf oefenen' : esc(ch.t)}</h1><p class="vr">${c === undefined ? 'Je hebt alle hoofdstukken gehad. De training herhaalt wat je dreigt te vergeten.' : esc(ch.in)}</p>${c === undefined ? '' : `<div class="pr gr"><i style="width:${deel(c) * 100}%"></i></div>`}<button class="btn gr" data-a="prog">Start de training</button><p class="in">Vandaag: ${w.slice(0, -1).join(', ')} en ${w.at(-1)}.</p>${doof() ? '<p class="in">Luistervragen staan nu uit.</p><button class="lnk" data-a="hoor">Zet ze weer aan</button>' : ''}</div>`;
 }
 function boek() {
   const nu = nextCh();
   $('#pg').innerHTML = `<div class="w"><h1>Het verhaal</h1><p class="in">Je training loopt hier vanzelf doorheen. Wil je iets overslaan of opnieuw doen, tik dan op een hoofdstuk.</p><div class="fos">${volg().map((c, i) => { const h = CH[c], d = deel(c), knop = (a, t) => `<button class="lnk" data-a="${a}" data-c="${c}">${t}</button>`;
     return `<details class="fo hs" name="hs"><summary>${face(WIE[h.who], 52)}<span><b>${i + 1}. ${esc(h.t)}</b><small>${kent(c) ? 'Ken je al' : af(c) ? 'Klaar' : c === nu ? 'Hier ben je nu' : d ? 'Begonnen' : esc(h.d)}</small></span></summary><p class="in">${esc(h.in)}</p><div class="kn">${h.les.map((l, li) => `<button class="lnk" data-a="les" data-c="${c}" data-l="${li}">${esc(l.t)}</button>`).join('')}${kent(c) || !nieuwe(c).length ? knop('gram', 'Uitleg: ' + esc(h.g.t)) + knop('story', 'Verhaal: ' + esc(h.v.t)) + knop('dlg', 'Gesprek: ' + esc(h.dlg.t)) : ''}</div>${kent(c) || !nieuwe(c).length ? '' : '<p class="in">De uitleg, het verhaal en het gesprek komen vrij als je alle zinnen hebt geleerd.</p>'}${kent(c) || af(c) ? '' : `<button class="btn sm" data-a="toets" data-c="${c}">Ken ik al: doe de toets</button>`}</details>`; }).join('')}</div></div>`;
 }
+const stemknop = () => LS.get('stem') === 'app' ? 'Gebruik de stem van mijn telefoon' : 'Gebruik de stem van de app';
 function los() {
   const r = (k, t, s) => `<li><div><b>${t}</b><small>${s}</small></div><button class="btn sm" data-a="los" data-k="${k}">Start</button></li>`;
-  $('#pg').innerHTML = `<div class="w"><h1>Extra oefenen</h1><p class="in">Alles hieronder zit al in je training. Dit is voor als je één ding wilt oefenen.</p><ul class="li">${r('spreek', 'Spreken', 'Twaalf zinnen hardop')}${r('luister', 'Luisteren', 'Zinnen en een kort verhaal')}${r('zwak', 'Lastige zinnen', 'Wat bij jou nog niet vastzit')}${r('invul', 'Invullen', 'Het juiste woord in de zin')}</ul><div class="fos">${fold('Klanken', 'Letters die anders klinken dan in het Nederlands', `<p class="in">${T.klank}</p><ul class="li">${SOUNDS.map(x => `<li>${spk(x[2])}<div><b lang="${T.taal}">${esc(x[0])}</b> ${esc(x[1])}<small><span lang="${T.taal}">${esc(x[2])}</span> = ${esc(x[3])}</small></div></li>`).join('')}</ul>`)}${fold('Alle zinnen', ALL.length + ' zinnen en woorden om in te zoeken', '<input class="fld" id="q" autocomplete="off" aria-label="Zoek een zin" placeholder="Zoek in het Nederlands of ' + T.naam + '"><ul class="li" id="ql"></ul>')}${fold('Hulp bij de microfoon', 'Wat je doet als hij niet meeluistert', '<p class="in">Geef toestemming als de app om je microfoon vraagt. De spraakherkenning van je telefoon of browser verwerkt dan je stem, meestal met internet. Werkt het niet vanaf je beginscherm? Open de app dan in Safari of Chrome, of dicteer met een ' + T.bn + ' toetsenbord.</p>')}${fold('Zo werkt deze cursus', 'Waarom je training zo is opgebouwd', `<ul class="uit"><li><b>Zelf ophalen.</b> Je moet een zin vaak zelf bedenken in plaats van alleen teruglezen. Dat onthoudt beter.</li><li><b>Met tussenpozen.</b> Een zin komt terug na 1, 3, 7, 16 en 35 dagen. Vergeet je hem, dan komt hij eerder.</li><li><b>Vier soorten oefening.</b> Verhalen begrijpen, zelf iets zeggen, bewust regels leren en vlot worden in wat je al kent.</li><li><b>Eerst apart, dan door elkaar.</b> Een nieuwe regel oefen je kort achter elkaar en daarna gemengd met oude.</li><li><b>Jouw tempo.</b> Gaat het goed, dan krijg je sneller nieuwe stof en moeilijkere vragen.</li></ul><p class="in">Gebaseerd op onderzoek van Karpicke en Roediger (2008), Kim en Webb (2022), Nation (2007) en Suzuki en collega’s naar gemengd oefenen.</p>`)}</div></div>`; find();
+  $('#pg').innerHTML = `<div class="w"><h1>Extra oefenen</h1><p class="in">Alles hieronder zit al in je training. Dit is voor als je één ding wilt oefenen.</p><ul class="li">${r('spreek', 'Spreken', 'Twaalf zinnen hardop')}${r('luister', 'Luisteren', 'Zinnen en een kort verhaal')}${r('zwak', 'Lastige zinnen', 'Wat bij jou nog niet vastzit')}${r('invul', 'Invullen', 'Het juiste woord in de zin')}</ul><div class="fos">${fold('Klanken', 'Letters die anders klinken dan in het Nederlands', `<p class="in">${T.klank}</p><ul class="li">${SOUNDS.map(x => `<li>${spk(x[2])}<div><b lang="${T.taal}">${esc(x[0])}</b> ${esc(x[1])}<small><span lang="${T.taal}">${esc(x[2])}</span> = ${esc(x[3])}</small></div></li>`).join('')}</ul>`)}${fold('Alle zinnen', ALL.length + ' zinnen en woorden om in te zoeken', '<input class="fld" id="q" autocomplete="off" aria-label="Zoek een zin" placeholder="Zoek in het Nederlands of ' + T.naam + '"><ul class="li" id="ql"></ul>')}${fold('Hulp bij geluid', 'Wat je doet als je niets hoort', `<ul class="uit"><li>Zet het volume omhoog terwijl er een zin speelt.</li><li>Zet de stille stand van je telefoon uit.</li><li>Kijk of het geluid niet naar oortjes of een speaker gaat.</li></ul><p class="in">Hoor je dan nog niets? Kies de andere stem.</p><p><button class="btn sm" data-a="stem">${stemknop()}</button></p>`)}${fold('Hulp bij de microfoon', 'Wat je doet als hij niet meeluistert', '<p class="in">Geef toestemming als de app om je microfoon vraagt. De spraakherkenning van je telefoon of browser verwerkt dan je stem, meestal met internet. Werkt het niet vanaf je beginscherm? Open de app dan in Safari of Chrome, of dicteer met een ' + T.bn + ' toetsenbord.</p>')}${fold('Zo werkt deze cursus', 'Waarom je training zo is opgebouwd', `<ul class="uit"><li><b>Zelf ophalen.</b> Je moet een zin vaak zelf bedenken in plaats van alleen teruglezen. Dat onthoudt beter.</li><li><b>Met tussenpozen.</b> Een zin komt terug na 1, 3, 7, 16 en 35 dagen. Vergeet je hem, dan komt hij eerder.</li><li><b>Vier soorten oefening.</b> Verhalen begrijpen, zelf iets zeggen, bewust regels leren en vlot worden in wat je al kent.</li><li><b>Eerst apart, dan door elkaar.</b> Een nieuwe regel oefen je kort achter elkaar en daarna gemengd met oude.</li><li><b>Jouw tempo.</b> Gaat het goed, dan krijg je sneller nieuwe stof en moeilijkere vragen.</li></ul><p class="in">Gebaseerd op onderzoek van Karpicke en Roediger (2008), Kim en Webb (2022), Nation (2007) en Suzuki en collega’s naar gemengd oefenen.</p>`)}</div></div>`; find();
 }
 function ik() {
   const v = niv(), t = trap(v), a = seen(), klaar = [...CH.keys()].filter(c => af(c) || kent(c));
@@ -558,10 +621,12 @@ document.addEventListener('click', async e => {
   if (a === 'dlg') start('los', 'Gesprek', [...voorGesprek(gesprek(c)), ...gesprek(c)]);
   if (a === 'toets') toets(c);
   if (a === 'los') { if (seen().length < 8 || b.dataset.k === 'invul' && !CH.some(h => S.done[h.id + ':g'])) prog(); else LOS[b.dataset.k](); }
+  if (a === 'stem') { LS.get('stem') === 'app' ? LS.del('stem') : LS.set('stem', 'app'); stil = false; b.textContent = stemknop(); say(ALL[0]); }
   if (a === 'home') { hush(); tab = 'home'; home(); scrollTo(0, 0); }
   if (a === 'quit') { hush(); try { rec?.abort(); } catch {} rec = null; if (ses?.pts) { S.days[day()] = (S.days[day()] || 0) + ses.pts; } ses = null; saveSes(); save(); bewaar(); if (!S.ob) stap = stappen().length - 1; home(); }
   if (a === 'next') { if (!locked && s.t === 'build') checkBuild(); else if (!locked && (s.t === 'type' || s.t === 'dict')) checkType(); else next(); }
-  if (a === 'skip') { ses.steps[ses.i] = { ...mk('mc', s.k), ph: s.ph, vlag: s.vlag, again: s.again }; saveSes(); render(); }
+  if (a === 'skip') { LS.set('doof', Date.now() + 36e5); render(); saveSes(); roep('Luistervragen staan een uur uit.'); }
+  if (a === 'hoor') { LS.del('doof'); home(); }
   if (a === 'peek') { $('#sh').innerHTML = s.full; say(H(s.k)); }
   if (a === 'speel') speel();
   if (a === 'toon') { $('#vh').classList.toggle(b.dataset.w === 'nl' ? 'nonl' : 'geen'); if (b.dataset.w === 'nl') $('#vh').classList.remove('geen'); }

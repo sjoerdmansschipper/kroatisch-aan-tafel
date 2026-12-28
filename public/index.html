@@ -79,12 +79,13 @@ summary{cursor:pointer;list-style:none}summary::-webkit-details-marker{display:n
 .kz{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}.kz label,.av label{position:relative}.kz input,.av input{position:absolute;opacity:0;inset:0}
 .kz span{display:block;min-height:56px;height:100%;border:2px solid var(--line);border-radius:18px;padding:10px 16px}.kz small{display:block;color:var(--soft);font-size:15px}.kz :checked+span{border-color:var(--foc);background:var(--tint)}.kz :focus-visible+span{outline:3px solid var(--foc);outline-offset:2px}
 .av{display:flex;flex-wrap:wrap;gap:12px}.av .fc{opacity:.6}.av :checked+.fc{opacity:1;outline:4px solid var(--foc)}.av :focus-visible+.fc{outline:4px solid var(--red)}
-</style></head><body>
+#geluid{position:fixed;left:16px;right:16px;bottom:104px;z-index:99;margin:0 auto;max-width:420px;padding:12px 16px;border-radius:14px;background:#12324a;color:#fff;text-align:center}#geluid[hidden]{display:none}</style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><clipPath id="rond"><circle cx="60" cy="60" r="60"/></clipPath></svg>
 <div id="home" hidden><header class="top"><div class="w"><b>Talenleren</b><button data-a="tab" data-v="talen" id="tk" aria-label="Kies een taal"></button><button data-a="tab" data-v="ik" id="wie" aria-label="Jouw profiel en niveau"></button></div></header>
 <main id="pg"></main>
 <nav aria-label="Onderdelen"><div id="nav"><button data-a="tab" data-v="home">Vandaag</button><button data-a="tab" data-v="boek">Verhaal</button><button data-a="tab" data-v="los">Oefenen</button></div></nav></div>
 <div id="les" hidden><div class="lh"><button class="x" data-a="quit" aria-label="Sluiten">×</button><div class="pr" role="progressbar" aria-label="Voortgang" aria-valuemin="0" aria-valuemax="100" id="pr"><i></i></div><span id="ph"></span></div><div id="body" tabindex="-1"></div><div id="ft" aria-live="polite"></div></div>
+<p id="geluid" role="status" hidden></p>
 <script src="data-hr.js"></script>
 <script src="data-fr.js"></script>
 <script src="klank-fr.js"></script>
