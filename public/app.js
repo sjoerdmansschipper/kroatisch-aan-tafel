@@ -89,7 +89,7 @@ const profiel = () => { S.st = Date.now(); bij(); for (const t in L) if (t !== t
 laad(L[LS.get('taal')] ? LS.get('taal') : 'hr'); S = AL[taal];
 const sesKey = () => taal === 'hr' ? 'hr2-ses' : taal + '-ses';
 const saveSes = () => ses ? LS.set(sesKey(), { ...ses, at: Date.now() }) : LS.del(sesKey());
-function zet(t) { bij(); hush(); laad(t); S = AL[t]; LS.set('taal', t); ses = null; stap = 0; tab = 'home'; voice = null; spr = null; stil = false; pickVoice(); if (eigen()) loadSprite(); }
+function zet(t) { bij(); hush(); laad(t); S = AL[t]; LS.set('taal', t); ses = null; stap = 0; tab = 'home'; voice = null; spr = null; stil = false; pickVoice(); vooraf(); }
 // Online staat alles in één pakket: Kroatisch bovenaan (zoals in de eerste versie) en andere talen ernaast.
 const pak = () => { bij(); const { hr, ...rest } = AL; return JSON.stringify({ ...hr, ...rest }); };
 const uitpak = v => { const x = JSON.parse(v), o = {}; for (const t in L) { try { o[t] = clean(t === 'hr' ? x : x[t], t); } catch { o[t] = fresh(); } } return o; };
@@ -155,16 +155,25 @@ const luid = x => { try { if (navigator.audioSession) navigator.audioSession.typ
 const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || /Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
 const wilApp = () => { const k = LS.get('stem'); return k === 'app' || (IOS && k !== 'tel'); };
 const eigen = () => wilApp() || stil || !voice; // de stem van de app in plaats van die van het toestel
-let laden = null, direct = false;
+/* De stem: elke zin is een eigen geluidje. Ze zitten met 45 tegelijk in een pakje, ongeveer op volgorde van het verhaal.
+   De kaart (spr) zegt in welk pakje een zin zit. Springen in één lang bestand ging op iPhones mis. */
+let laden = null; const PAK = {};
+const goed = r => { if (!r.ok) throw 0; return r; };
 function loadSprite() {
   const t = taal; if (spr) return Promise.resolve(); if (laden?.t === t) return laden.p;
-  const goed = r => { if (!r.ok) throw 0; return r; };
-  const p = Promise.all([fetch(`stem-${t}.json`).then(goed).then(r => r.json()), fetch(`stem-${t}.mp3`).then(goed).then(r => r.blob())]).then(([j, m]) => {
-    if (t !== taal) return; if (url) URL.revokeObjectURL(url); aud.src = url = direct ? `stem-${t}.mp3` : URL.createObjectURL(m); aud.load(); spr = j;
-  }).catch(() => {}).finally(() => { if (laden?.p === p) laden = null; });
+  const p = fetch(`stem-${t}.json`).then(goed).then(r => r.json()).then(j => { if (t === taal) spr = j; }).catch(() => {}).finally(() => { if (laden?.p === p) laden = null; });
   laden = { t, p }; return p;
 }
-setTimeout(() => { pickVoice(); if (eigen()) loadSprite(); }, 1200);
+const haal = n => { const x = PAK[n]; if (x) return x.p; const o = PAK[n] = {}; return o.p = fetch(n).then(goed).then(r => r.arrayBuffer()).then(b => { o.b = b; }).catch(() => { delete PAK[n]; }); };
+// Haal vast op wat er in deze training aan bod komt.
+async function vooraf() {
+  if (!eigen()) return; await loadSprite(); const t = taal; if (!spr) return;
+  const ks = ses ? [...Object.keys(ses.q || {}), ...ses.steps.slice(ses.i).map(s => s.k)] : items(nextCh() ?? 0);
+  for (const n of uniq(ks.filter(k => IT[k]).map(k => spr.c[H(k)]?.[0]).filter(x => x !== undefined))) { if (t !== taal || !spr) return; await haal(spr.p[n]); }
+}
+setTimeout(() => { pickVoice(); vooraf(); }, 1200);
+// Bij het allereerste bezoek bewaart de app pas iets als hij klaarstaat. Bied de geluiden dan nog eens aan.
+navigator.serviceWorker?.addEventListener('controllerchange', () => Object.keys(PAK).forEach(n => fetch(n).catch(() => {})));
 const LAADT = 'De stem wordt geladen…';
 let klaarT;
 function hush() {
@@ -175,22 +184,21 @@ function hush() {
 let meldT;
 function roep(x) { const m = $('#geluid'); m.textContent = x; m.hidden = !x; clearTimeout(meldT); if (x) meldT = setTimeout(() => roep(''), 6000); }
 async function clip(t, slow, cb) {
-  const n = beurt; if (!spr) { const w = setTimeout(() => n === beurt && roep(LAADT), 500); await loadSprite(); clearTimeout(w); if ($('#geluid').textContent === LAADT) roep(''); }
+  const n = beurt, naam = () => spr?.c[t] && spr.p[spr.c[t][0]], door = () => { if (cb) klaarT = setTimeout(cb, 1500); };
+  if (!PAK[naam()]?.b) { // is het geluid er al, dan mag hier niets wachten: het afspelen moet direct op de tik volgen
+    const w = setTimeout(() => n === beurt && roep(LAADT), 500); await loadSprite(); if (naam()) await haal(naam()); clearTimeout(w); if ($('#geluid').textContent === LAADT) roep('');
+    if (n !== beurt) return;
+    if (!PAK[naam()]?.b) { if (!spr || spr.c[t]) roep('De stem kon niet laden. Heb je internet?'); return door(); }
+  }
+  const [, van, lang, duur] = spr.c[t], r = slow ? .7 : 1; let klaar = false;
+  const einde = () => { if (klaar || n !== beurt) return; klaar = true; clearTimeout(stopT); clearTimeout(wacht); cb?.(); };
+  if (url) URL.revokeObjectURL(url);
+  aud.src = url = URL.createObjectURL(new Blob([PAK[naam()].b.slice(van, van + lang)], { type: 'audio/mpeg' }));
+  aud.volume = 1; aud.muted = false; aud.preservesPitch = true; aud.defaultPlaybackRate = aud.playbackRate = r; aud.onended = einde;
+  try { await aud.play(); vrijgegeven = true; } catch { if (n === beurt) { roep('Tik op Luister om het te horen.'); door(); } return; }
   if (n !== beurt) return;
-  const c = spr && spr[t], door = () => { if (cb) klaarT = setTimeout(cb, 1500); };
-  if (!c) { if (!spr) roep('De stem kon niet laden. Heb je internet?'); return door(); }
-  if (aud.readyState < 1) await new Promise(r => { aud.addEventListener('loadedmetadata', r, { once: true }); setTimeout(r, 3000); });
-  if (n !== beurt) return;
-  const r = slow ? .65 : 1; aud.pause(); aud.currentTime = c[0]; aud.preservesPitch = true; aud.playbackRate = r;
-  const recht = () => {
-    if (direct) { clearTimeout(stopT); aud.pause(); roep('Je telefoon speelt het geluid niet af. Kijk bij Oefenen, Hulp bij geluid.'); return door(); }
-    direct = true; URL.revokeObjectURL(url); aud.src = url = `stem-${taal}.mp3`; aud.load(); beurt++; clip(t, slow, cb);
-  };
-  try { await aud.play(); vrijgegeven = true; } catch (e) { if (n === beurt && e.name === 'NotSupportedError') return recht(); if (n === beurt) { roep('Tik op Luister om het te horen.'); door(); } return; }
-  if (n !== beurt) return;
-  // Loopt het fragment niet echt, dan proberen we het bestand rechtstreeks in plaats van uit het geheugen.
-  clearTimeout(wacht); wacht = setTimeout(() => { if (n === beurt && !aud.paused && aud.currentTime <= c[0] + .05) recht(); }, 1200);
-  clearTimeout(stopT); stopT = setTimeout(() => { aud.pause(); cb?.(); }, (c[1] + .12) * 1000 / r);
+  wacht = setTimeout(() => { if (n === beurt && !klaar && !aud.currentTime) roep('Je telefoon speelt het geluid niet af. Kijk bij Oefenen, Hulp bij geluid.'); }, 2000);
+  stopT = setTimeout(einde, duur * 1000 / r + 2500);
 }
 function say(t, slow, cb) {
   hush(); luid('playback'); if (!voice) pickVoice(); if (eigen()) return clip(t, slow, cb);
@@ -497,7 +505,7 @@ function net(s) {
 }
 function render() {
   $('#home').hidden = true; $('#les').hidden = false; $('.x').hidden = false; locked = false; hush();
-  net(cur());
+  net(cur()); vooraf();
   const s = cur(), B = $('#body'), t = s.k ? H(s.k) : '', test = ses.id === 'test' || ses.vast; B.scrollTop = 0; s.at = Date.now();
   const pc = Math.round(pct() * 100); $('#pr i').style.width = pc + '%'; $('#pr').setAttribute('aria-valuenow', pc); $('#ph').textContent = s.again ? 'Nog een keer' : s.ph || ses.name;
   const put = h => { B.innerHTML = `<div class="st">${h}${test ? '<button class="lnk l" data-a="dunno">Weet ik niet</button>' : ''}</div>`; };
@@ -634,7 +642,7 @@ document.addEventListener('click', async e => {
   if (a === 'toets') toets(c);
   if (a === 'los') { if (seen().length < 8 || b.dataset.k === 'invul' && !CH.some(h => S.done[h.id + ':g'])) prog(); else LOS[b.dataset.k](); }
   if (a === 'proef') {
-    const u = $('#proef'); u.textContent = 'Bezig…'; say(ALL[0], 0, () => { if (u.isConnected) u.textContent = `Als je niets hoorde, stuur dan een schermfoto hiervan: ${eigen() ? 'appstem' : 'telefoonstem'}, ${aud.error ? 'fout ' + aud.error.code : 'geen fout'}, stand ${aud.readyState}, tijd ${aud.currentTime.toFixed(1)}, ${direct ? 'bestand' : 'geheugen'}.`; });
+    const u = $('#proef'); u.textContent = 'Bezig…'; say(ALL[0], 0, () => { if (u.isConnected) u.textContent = `Als je niets hoorde, stuur dan een schermfoto hiervan: ${eigen() ? 'appstem' : 'telefoonstem'}, ${aud.error ? 'fout ' + aud.error.code : 'geen fout'}, stand ${aud.readyState}, tijd ${aud.currentTime.toFixed(1)} van ${aud.duration.toFixed(1)}, los geluid.`; });
   }
   if (a === 'stem') { LS.set('stem', wilApp() ? 'tel' : 'app'); stil = false; b.textContent = stemknop(); say(ALL[0]); }
   if (a === 'home') { hush(); tab = 'home'; home(); scrollTo(0, 0); }
