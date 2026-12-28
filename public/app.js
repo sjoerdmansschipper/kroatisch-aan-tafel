@@ -147,8 +147,27 @@ const pickVoice = () => { try {
 if (window.speechSynthesis) { pickVoice(); speechSynthesis.addEventListener?.('voiceschanged', pickVoice); }
 /* Eén speler voor de reservestem. Telefoons laten geluid pas toe nadat hij bij een tik is gestart, dus dat doen we stil bij de eerste tik. */
 const aud = new Audio(); aud.preload = 'auto'; let url = '', vrijgegeven = false, stil = false, beurt = 0, wacht, spreekT, gekapt = 0;
-const STILTE = 'data:audio/wav;base64,UklGRiwAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQgAAACAgICAgICAgA==';
-const ontgrendel = () => { if (vrijgegeven || url || !aud.paused) return; aud.src = STILTE; const n = beurt, p = aud.play(); p?.then(() => { vrijgegeven = true; if (n === beurt) aud.pause(); }, () => {}); };
+/* De geluiden staan als IMA ADPCM in de pakjes (4 bits per meting, 22050 per seconde). De app pakt ze zelf uit tot gewone wav,
+   zodat het niet uitmaakt welke geluidsbestanden een telefoon kan lezen. */
+const HZ = 22050, STAP = [7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,88,97,107,118,130,143,157,173,190,209,230,253,279,307,337,371,408,449,494,544,598,658,724,796,876,963,1060,1166,1282,1411,1552,1707,1878,2066,2272,2499,2749,3024,3327,3660,4026,4428,4871,5358,5894,6484,7132,7845,8630,9493,10442,11487,12635,13899,15289,16818,18500,20350,22385,24623,27086,29794,32767], SCHUIF = [-1, -1, -1, -1, 2, 4, 6, 8];
+function pakUit(b) {
+  const uit = new Int16Array(b.length * 2); let p = 0, i = 0;
+  for (let k = 0; k < uit.length; k++) {
+    const c = k & 1 ? b[k >> 1] >> 4 : b[k >> 1] & 15, s = STAP[i], e = (s >> 3) + (c & 4 ? s : 0) + (c & 2 ? s >> 1 : 0) + (c & 1 ? s >> 2 : 0);
+    p = Math.max(-32768, Math.min(32767, c & 8 ? p - e : p + e)); i = Math.max(0, Math.min(88, i + SCHUIF[c & 7])); uit[k] = p;
+  }
+  return uit;
+}
+function wav(m) {
+  const d = new DataView(new ArrayBuffer(44 + m.length * 2)), z = (o, t) => [...t].forEach((c, i) => d.setUint8(o + i, c.charCodeAt(0)));
+  z(0, 'RIFF'); d.setUint32(4, 36 + m.length * 2, true); z(8, 'WAVEfmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, HZ, true); d.setUint32(28, HZ * 2, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true); z(36, 'data'); d.setUint32(40, m.length * 2, true);
+  for (let i = 0; i < m.length; i++) d.setInt16(44 + i * 2, m[i], true);
+  return new Blob([d.buffer], { type: 'audio/wav' });
+}
+// Tweede route: Web Audio. Die gebruiken we als de gewone speler een geluid weigert.
+let ctx = null, bron = null, viaWeb = false, pech = '';
+const web = () => { const X = window.AudioContext || window.webkitAudioContext; if (!ctx && X) try { ctx = new X(); } catch {} if (ctx && ctx.state !== 'running') ctx.resume?.().catch?.(() => {}); return ctx; };
+const ontgrendel = () => { luid('playback'); web(); if (vrijgegeven || url || !aud.paused) return; aud.src = url = URL.createObjectURL(wav(new Int16Array(HZ / 5))); const n = beurt, p = aud.play(); p?.then(() => { vrijgegeven = true; if (n === beurt) aud.pause(); }, () => {}); };
 document.addEventListener('click', ontgrendel, true);
 const luid = x => { try { if (navigator.audioSession) navigator.audioSession.type = x; } catch {} };
 // De stem van de app is de standaard: elke zin is vooraf gemaakt en gecontroleerd. Een telefoonstem kan zwijgen zonder foutmelding.
@@ -179,7 +198,7 @@ let klaarT;
 function hush() {
   beurt++; say.u && (say.u.onend = say.u.onerror = say.u.onstart = null); clearTimeout(klaarT); clearTimeout(wacht); clearTimeout(spreekT); clearTimeout(stopT);
   try { if (speechSynthesis.speaking || speechSynthesis.pending) { speechSynthesis.cancel(); gekapt = Date.now(); } } catch {}
-  aud.pause();
+  aud.pause(); if (bron) { bron.onended = null; try { bron.stop(); } catch {} bron = null; }
 }
 let meldT;
 function roep(x) { const m = $('#geluid'); m.textContent = x; m.hidden = !x; clearTimeout(meldT); if (x) meldT = setTimeout(() => roep(''), 6000); }
@@ -192,13 +211,26 @@ async function clip(t, slow, cb) {
   }
   const [, van, lang, duur] = spr.c[t], r = slow ? .7 : 1; let klaar = false;
   const einde = () => { if (klaar || n !== beurt) return; klaar = true; clearTimeout(stopT); clearTimeout(wacht); cb?.(); };
-  if (url) URL.revokeObjectURL(url);
-  aud.src = url = URL.createObjectURL(new Blob([PAK[naam()].b.slice(van, van + lang)], { type: 'audio/mpeg' }));
-  aud.volume = 1; aud.muted = false; aud.preservesPitch = true; aud.defaultPlaybackRate = aud.playbackRate = r; aud.onended = einde;
-  try { await aud.play(); vrijgegeven = true; } catch { if (n === beurt) { roep('Tik op Luister om het te horen.'); door(); } return; }
-  if (n !== beurt) return;
-  wacht = setTimeout(() => { if (n === beurt && !klaar && !aud.currentTime) roep('Je telefoon speelt het geluid niet af. Kijk bij Oefenen, Hulp bij geluid.'); }, 2000);
+  const maten = pakUit(new Uint8Array(PAK[naam()].b, van, lang));
   stopT = setTimeout(einde, duur * 1000 / r + 2500);
+  const anders = async waarom => {
+    if (klaar || n !== beurt || bron) return; pech = waarom; clearTimeout(wacht); aud.onerror = aud.onended = null; aud.pause(); const c = web();
+    try {
+      const b = c.createBuffer(1, maten.length, HZ), f = b.getChannelData(0); for (let i = 0; i < f.length; i++) f[i] = maten[i] / 32768;
+      bron = c.createBufferSource(); bron.buffer = b; bron.playbackRate.value = slow ? .8 : 1; bron.connect(c.destination); bron.onended = einde; bron.start(); viaWeb = true;
+      wacht = setTimeout(() => { if (n === beurt && !klaar && c.state !== 'running') roep('Tik op Luister om het te horen.'); }, 700);
+    } catch (e) { pech += '/' + e.name; roep('Je telefoon speelt het geluid niet af. Kijk bij Oefenen, Hulp bij geluid.'); }
+  };
+  if (viaWeb) return anders(pech);
+  const oud = url; aud.onerror = null; aud.src = url = URL.createObjectURL(wav(maten)); if (oud) URL.revokeObjectURL(oud);
+  aud.volume = 1; aud.muted = false; aud.preservesPitch = true; aud.defaultPlaybackRate = aud.playbackRate = r; aud.onended = einde;
+  aud.onerror = () => anders('fout' + (aud.error?.code || ''));
+  wacht = setTimeout(() => { if (!aud.currentTime) anders('stil'); }, 1500);
+  try { await aud.play(); vrijgegeven = true; } catch (e) {
+    if (n !== beurt || bron) return;
+    if (e.name === 'NotAllowedError' && web()?.state !== 'running') { clearTimeout(wacht); clearTimeout(stopT); roep('Tik op Luister om het te horen.'); return door(); }
+    anders(e.name);
+  }
 }
 function say(t, slow, cb) {
   hush(); luid('playback'); if (!voice) pickVoice(); if (eigen()) return clip(t, slow, cb);
@@ -642,7 +674,7 @@ document.addEventListener('click', async e => {
   if (a === 'toets') toets(c);
   if (a === 'los') { if (seen().length < 8 || b.dataset.k === 'invul' && !CH.some(h => S.done[h.id + ':g'])) prog(); else LOS[b.dataset.k](); }
   if (a === 'proef') {
-    const u = $('#proef'); u.textContent = 'Bezig…'; say(ALL[0], 0, () => { if (u.isConnected) u.textContent = `Als je niets hoorde, stuur dan een schermfoto hiervan: ${eigen() ? 'appstem' : 'telefoonstem'}, ${aud.error ? 'fout ' + aud.error.code : 'geen fout'}, stand ${aud.readyState}, tijd ${aud.currentTime.toFixed(1)} van ${aud.duration.toFixed(1)}, los geluid.`; });
+    const u = $('#proef'); u.textContent = 'Bezig…'; say(ALL[0], 0, () => { if (u.isConnected) u.textContent = `Als je niets hoorde, stuur dan een schermfoto hiervan: versie 4, ${eigen() ? 'appstem' : 'telefoonstem'}, geladen ${Object.values(PAK).filter(x => x.b).length}, route ${bron || viaWeb ? 'web' : 'speler'}, pech ${pech || 'geen'}, fout ${aud.error?.code || 0}, stand ${aud.readyState}, tijd ${aud.currentTime.toFixed(1)} van ${aud.duration.toFixed(1)}, web ${ctx?.state || 'geen'}.`; });
   }
   if (a === 'stem') { LS.set('stem', wilApp() ? 'tel' : 'app'); stil = false; b.textContent = stemknop(); say(ALL[0]); }
   if (a === 'home') { hush(); tab = 'home'; home(); scrollTo(0, 0); }
